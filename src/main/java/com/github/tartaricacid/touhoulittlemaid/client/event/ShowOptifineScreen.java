@@ -10,7 +10,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 
-@EventBusSubscriber(value = Dist.CLIENT, modid = TouhouLittleMaid.MOD_ID)
+@EventBusSubscriber(value = Dist.CLIENT, modid = TouhouLittleMaid.AIC_ID)
 public final class ShowOptifineScreen {
     private static boolean optifinePresent = false;
     private static boolean firstTitleScreenShown = false;

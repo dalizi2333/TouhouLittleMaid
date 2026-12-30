@@ -1,18 +1,14 @@
 package com.github.tartaricacid.touhoulittlemaid.client.resource.models;
 
-import com.github.tartaricacid.touhoulittlemaid.client.gui.entity.cache.CacheIconManager;
 import com.github.tartaricacid.touhoulittlemaid.client.model.bedrock.BedrockModel;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.pojo.ChairModelInfo;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.pojo.CustomModelPack;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 
 import java.util.*;
 
-@OnlyIn(Dist.CLIENT)
 public final class ChairModels {
     private static final String JSON_FILE_NAME = "maid_chair.json";
     private static ChairModels INSTANCE;
@@ -56,7 +52,6 @@ public final class ChairModels {
 
     public void addPack(CustomModelPack<ChairModelInfo> pack) {
         this.packList.add(pack);
-        CacheIconManager.addChairPack(pack);
     }
 
     public void putModel(String modelId, BedrockModel<EntityChair> modelJson) {

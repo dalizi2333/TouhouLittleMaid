@@ -8,8 +8,6 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.entity.Entity;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jetbrains.annotations.NotNull;
 
@@ -32,23 +30,24 @@ public record TTSAudioToClientPackage(int maidId, byte[] data) implements Custom
 
     public static void handle(TTSAudioToClientPackage message, IPayloadContext context) {
         if (context.flow().isClientbound()) {
-            context.enqueueWork(() -> onHandle(message));
+            context.enqueueWork(() -> Client.onHandle(message));
         }
     }
 
-    @OnlyIn(Dist.CLIENT)
-    private static void onHandle(TTSAudioToClientPackage message) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null) {
-            return;
-        }
-        Entity entity = mc.level.getEntity(message.maidId);
-        if (!(entity instanceof EntityMaid maid)) {
-            return;
-        }
-        if (maid.isAlive()) {
-            MaidAISoundInstance instance = new MaidAISoundInstance(maid, message.data);
-            Minecraft.getInstance().getSoundManager().play(instance);
+    private static final class Client {
+        private static void onHandle(TTSAudioToClientPackage message) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level == null) {
+                return;
+            }
+            Entity entity = mc.level.getEntity(message.maidId);
+            if (!(entity instanceof EntityMaid maid)) {
+                return;
+            }
+            if (maid.isAlive()) {
+                MaidAISoundInstance instance = new MaidAISoundInstance(maid, message.data);
+                Minecraft.getInstance().getSoundManager().play(instance);
+            }
         }
     }
 }

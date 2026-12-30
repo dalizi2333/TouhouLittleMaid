@@ -1,19 +1,25 @@
 package com.github.tartaricacid.touhoulittlemaid.tileentity;
 
-import net.minecraft.Util;
+import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Util;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
-import javax.annotation.Nullable;
 import java.util.UUID;
+import javax.annotation.Nullable;
 
 public abstract class TileEntityJoy extends BlockEntity {
     private static final String SIT_ID = "SitId";
@@ -24,15 +30,15 @@ public abstract class TileEntityJoy extends BlockEntity {
     }
 
     @Override
-    protected void saveAdditional(CompoundTag pTag, HolderLookup.Provider pRegistries) {
-        getPersistentData().putUUID(SIT_ID, this.sitId);
-        super.saveAdditional(pTag, pRegistries);
+    protected void saveAdditional(ValueOutput output) {
+        getPersistentData().store(SIT_ID, UUIDUtil.CODEC, this.sitId);
+        super.saveAdditional(output);
     }
 
     @Override
-    public void loadAdditional(CompoundTag pTag, HolderLookup.Provider pRegistries) {
-        super.loadAdditional(pTag, pRegistries);
-        this.sitId = getPersistentData().getUUID(SIT_ID);
+    public void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        this.sitId = getPersistentData().read(SIT_ID, UUIDUtil.CODEC).orElseThrow();
     }
 
     @Override
@@ -64,5 +70,16 @@ public abstract class TileEntityJoy extends BlockEntity {
 
     public void setSitId(UUID sitId) {
         this.sitId = sitId;
+    }
+
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        super.preRemoveSideEffects(pos, state);
+        if (!(level instanceof ServerLevel world)) {
+            return;
+        }
+        if (world.getEntity(getSitId()) instanceof EntitySit sit) {
+            sit.discard();
+        }
     }
 }

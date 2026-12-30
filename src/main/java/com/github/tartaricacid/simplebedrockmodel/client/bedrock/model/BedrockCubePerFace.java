@@ -1,8 +1,8 @@
 package com.github.tartaricacid.simplebedrockmodel.client.bedrock.model;
 
-
 import com.github.tartaricacid.simplebedrockmodel.client.bedrock.pojo.FaceItem;
 import com.github.tartaricacid.simplebedrockmodel.client.bedrock.pojo.FaceUVsItem;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.core.Direction;
@@ -43,6 +43,11 @@ public class BedrockCubePerFace implements BedrockCube {
         for (Direction direction : Direction.values()) {
             fillUV(direction, faces, texWidth, texHeight);
         }
+    }
+
+    @Override
+    public int vertexCount() {
+        return (NUM_CUBE_FACES - Integer.bitCount(emptyFacesMask)) * 4;
     }
 
     private static boolean equalZero(float[] uvSize) {

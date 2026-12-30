@@ -1,13 +1,14 @@
 package com.github.tartaricacid.touhoulittlemaid;
 
 import com.github.tartaricacid.touhoulittlemaid.api.ILittleMaid;
-import com.github.tartaricacid.touhoulittlemaid.compat.aquaculture.AquacultureCompat;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.config.ServerConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.info.CommonDefaultPack;
+import com.github.tartaricacid.touhoulittlemaid.gametest.TLMGameTests;
 import com.github.tartaricacid.touhoulittlemaid.init.*;
 import com.github.tartaricacid.touhoulittlemaid.init.registry.CommandRegistry;
 import com.github.tartaricacid.touhoulittlemaid.network.NetworkHandler;
+
 import com.google.common.collect.Lists;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
@@ -20,26 +21,27 @@ import org.apache.logging.log4j.Logger;
 
 import java.util.List;
 
-@Mod(TouhouLittleMaid.MOD_ID)
+@Mod(TouhouLittleMaid.AIC_ID)
 public final class TouhouLittleMaid {
     public static final String MOD_ID = "touhou_little_maid";
+    public static final String AIC_ID = "touhou_little_maid_aic";
     public static final Logger LOGGER = LogManager.getLogger(MOD_ID);
     public static List<ILittleMaid> EXTENSIONS = Lists.newArrayList();
-    public static boolean DEBUG = !FMLEnvironment.production;
+    public static boolean DEBUG = !FMLEnvironment.isProduction();
 
     public TouhouLittleMaid(IEventBus modEventBus, ModContainer modContainer) {
         initRegister(modEventBus);
         registerConfiguration(modContainer);
         CommonDefaultPack.initCommonDefaultPack();
-        AquacultureCompat.init(modEventBus);
+
     }
 
     private static void initRegister(IEventBus eventBus) {
+        TLMGameTests.register(eventBus);
         InitEntities.ENTITY_TYPES.register(eventBus);
         InitAttribute.ATTRIBUTES.register(eventBus);
         InitEntities.MEMORY_MODULE_TYPES.register(eventBus);
         InitEntities.SENSOR_TYPES.register(eventBus);
-        InitEntities.SCHEDULES.register(eventBus);
         InitEntities.DATA_SERIALIZERS.register(eventBus);
         InitEntities.ACTIVITIES.register(eventBus);
         InitBlocks.BLOCKS.register(eventBus);

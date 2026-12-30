@@ -1,5 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.chatbubble.implement;
 
+import net.minecraft.network.codec.ByteBufCodecs;
+
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.chatbubble.IChatBubbleRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.chatbubble.implement.ProgressChatBubbleRenderer;
@@ -7,15 +9,13 @@ import com.github.tartaricacid.touhoulittlemaid.entity.chatbubble.IChatBubbleDat
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
-import net.minecraft.resources.ResourceLocation;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraft.resources.Identifier;
 
 public class ProgressChatBubbleData implements IChatBubbleData {
-    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "progress");
+    public static final Identifier ID = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "progress");
 
     private final int existTick;
-    private final ResourceLocation bg;
+    private final Identifier bg;
     private final int priority;
     private final Component text;
     private final int barBackgroundColor;
@@ -23,10 +23,9 @@ public class ProgressChatBubbleData implements IChatBubbleData {
     private final double progress;
     private final boolean alignCenter;
 
-    @OnlyIn(Dist.CLIENT)
     private IChatBubbleRenderer renderer;
 
-    private ProgressChatBubbleData(int existTick, ResourceLocation bg, int priority, Component text, int barBackgroundColor,
+    private ProgressChatBubbleData(int existTick, Identifier bg, int priority, Component text, int barBackgroundColor,
                                    int barForegroundColor, double progress, boolean alignCenter) {
         this.existTick = existTick;
         this.bg = bg;
@@ -38,7 +37,7 @@ public class ProgressChatBubbleData implements IChatBubbleData {
         this.alignCenter = alignCenter;
     }
 
-    public static ProgressChatBubbleData create(int existTick, ResourceLocation bg, int priority, Component text,
+    public static ProgressChatBubbleData create(int existTick, Identifier bg, int priority, Component text,
                                                 int barBackgroundColor, int barForegroundColor, double progress,
                                                 boolean alignCenter) {
         return new ProgressChatBubbleData(existTick, bg, priority, text, barBackgroundColor, barForegroundColor,
@@ -56,7 +55,7 @@ public class ProgressChatBubbleData implements IChatBubbleData {
     }
 
     @Override
-    public ResourceLocation id() {
+    public Identifier id() {
         return ID;
     }
 
@@ -66,7 +65,7 @@ public class ProgressChatBubbleData implements IChatBubbleData {
     }
 
     @Override
-    @OnlyIn(Dist.CLIENT)
+
     public IChatBubbleRenderer getRenderer(IChatBubbleRenderer.Position position) {
         if (renderer == null) {
             renderer = new ProgressChatBubbleRenderer(this.bg, this.text, this.barBackgroundColor, this.barForegroundColor, this.progress, this.alignCenter);
@@ -78,15 +77,15 @@ public class ProgressChatBubbleData implements IChatBubbleData {
         @Override
         public IChatBubbleData readFromBuff(FriendlyByteBuf buf) {
             // 往客户端同步的数据里，不需要同步 existTick 和 priority，这两个数据仅在服务端有效
-            return new ProgressChatBubbleData(DEFAULT_EXIST_TICK, buf.readResourceLocation(), DEFAULT_PRIORITY, buf.readJsonWithCodec(ComponentSerialization.CODEC),
+            return new ProgressChatBubbleData(DEFAULT_EXIST_TICK, buf.readIdentifier(), DEFAULT_PRIORITY, ByteBufCodecs.fromCodec(ComponentSerialization.CODEC).decode(buf),
                     buf.readInt(), buf.readInt(), buf.readDouble(), buf.readBoolean());
         }
 
         @Override
         public void writeToBuff(FriendlyByteBuf buf, IChatBubbleData data) {
             ProgressChatBubbleData textChat = (ProgressChatBubbleData) data;
-            buf.writeResourceLocation(textChat.bg);
-            buf.writeJsonWithCodec(ComponentSerialization.CODEC, textChat.text);
+            buf.writeIdentifier(textChat.bg);
+            ByteBufCodecs.fromCodec(ComponentSerialization.CODEC).encode(buf, textChat.text);
             buf.writeInt(textChat.barBackgroundColor);
             buf.writeInt(textChat.barForegroundColor);
             buf.writeDouble(textChat.progress);

@@ -12,7 +12,7 @@ import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.api.item.gun.FireMode;
 import com.tacz.guns.resource.index.CommonGunIndex;
 import com.tacz.guns.resource.pojo.data.gun.GunData;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.behavior.BehaviorUtils;
 import net.minecraft.world.item.ItemStack;
@@ -25,12 +25,39 @@ import static com.github.tartaricacid.touhoulittlemaid.api.task.IRangedAttackTas
 
 public class TacInnerCompat {
     @Nullable
-    static ResourceLocation getGunId(ItemStack stack) {
+    static Identifier getGunId(ItemStack stack) {
         IGun iGun = IGun.getIGunOrNull(stack);
         if (iGun != null) {
             return iGun.getGunId(stack);
         }
         return null;
+    }
+
+    static TacCompat.GunPose pose(LivingEntity entity, float speed) {
+        var id = getGunId(entity.getMainHandItem());
+        if (id == null) return null;
+        var index = TimelessAPI.getCommonGunIndex(id).orElse(null);
+        if (index == null) return null;
+        var group = switch (index.getType()) {
+            case "pistol" -> "pistol";
+            case "rpg" -> "rpg";
+            default -> "rifle";
+        };
+        var operator = IGunOperator.fromLivingEntity(entity);
+        var firing = operator.getSynShootCoolDown() > 0;
+        String mode;
+        if (!entity.isSwimming() && entity.getPose() == net.minecraft.world.entity.Pose.SWIMMING) {
+            mode = Math.abs(speed) > 0.05F ? "climb" : "climbing";
+        } else if (operator.getSynReloadState().getCountDown() > 0) {
+            mode = "reload";
+        } else if (operator.getSynAimingProgress() > 0) {
+            mode = "aim";
+        } else if (entity.onGround() && entity.isSprinting()) {
+            mode = "run";
+        } else {
+            mode = "hold";
+        }
+        return new TacCompat.GunPose(id, group, mode, firing);
     }
 
     static boolean isGun(ItemStack itemStack) {
@@ -43,7 +70,7 @@ public class TacInnerCompat {
         if (iGun == null) {
             return BehaviorUtils.canSee(maid, target);
         }
-        ResourceLocation gunId = iGun.getGunId(handItem);
+        Identifier gunId = iGun.getGunId(handItem);
         return TimelessAPI.getCommonGunIndex(gunId).map(index -> {
             String type = index.getType();
             // 狙击枪？用远距离模式
@@ -68,7 +95,7 @@ public class TacInnerCompat {
         if (iGun == null) {
             return 100;
         }
-        ResourceLocation gunId = iGun.getGunId(gunItem);
+        Identifier gunId = iGun.getGunId(gunItem);
         Optional<CommonGunIndex> optional = TimelessAPI.getCommonGunIndex(gunId);
         if (optional.isEmpty()) {
             return 100;
@@ -83,7 +110,7 @@ public class TacInnerCompat {
         float yaw = (float) -Math.toDegrees(Math.atan2(x, z));
         float pitch = (float) -Math.toDegrees(Math.atan2(y, Math.sqrt(x * x + z * z)));
 
-        float radius = shooter.getRestrictRadius();
+        float radius = shooter.getHomeRadius();
 
         IGunOperator gunOperator = IGunOperator.fromLivingEntity(shooter);
         ShootResult result = gunOperator.shoot(() -> pitch, () -> yaw);
@@ -152,7 +179,7 @@ public class TacInnerCompat {
         if (iGun == null) {
             return;
         }
-        ResourceLocation gunId = iGun.getGunId(mainHandItem);
+        Identifier gunId = iGun.getGunId(mainHandItem);
         TimelessAPI.getCommonGunIndex(gunId).ifPresent(gunIndex -> {
             IGunOperator gunOperator = IGunOperator.fromLivingEntity(maid);
             if (gunOperator.getSynIsAiming()) {

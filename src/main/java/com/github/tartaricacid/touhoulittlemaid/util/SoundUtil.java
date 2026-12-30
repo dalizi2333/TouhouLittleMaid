@@ -18,7 +18,7 @@ public final class SoundUtil {
         Level world = maid.level();
         RandomSource rand = maid.getRandom();
         BlockPos pos = maid.blockPosition();
-        long dayTime = world.getDayTime();
+        long dayTime = world.getOverworldClockTime();
         Biome biome = world.getBiome(pos).value();
 
         // 差不多早上 6:00 - 9:00
@@ -29,16 +29,16 @@ public final class SoundUtil {
         if (rand.nextFloat() < probability && EVENING_START < dayTime && dayTime < EVENING_END) {
             return InitSounds.MAID_NIGHT.get();
         }
-        if (rand.nextFloat() < probability && world.isRaining() && isRainBiome(biome, pos)) {
+        if (rand.nextFloat() < probability && world.isRaining() && isRainBiome(biome, pos, world.getSeaLevel())) {
             return InitSounds.MAID_RAIN.get();
         }
-        if (rand.nextFloat() < probability && world.isRaining() && isSnowyBiome(biome, pos)) {
+        if (rand.nextFloat() < probability && world.isRaining() && isSnowyBiome(biome, pos, world.getSeaLevel())) {
             return InitSounds.MAID_SNOW.get();
         }
-        if (rand.nextFloat() < probability && biome.coldEnoughToSnow(pos)) {
+        if (rand.nextFloat() < probability && biome.coldEnoughToSnow(pos, world.getSeaLevel())) {
             return InitSounds.MAID_COLD.get();
         }
-        if (rand.nextFloat() < probability && shouldSnowGolemBurn(biome, pos)) {
+        if (rand.nextFloat() < probability && shouldSnowGolemBurn(biome, pos, world.getSeaLevel())) {
             return InitSounds.MAID_HOT.get();
         }
         return fallback;
@@ -52,15 +52,15 @@ public final class SoundUtil {
         return fallback;
     }
 
-    public static boolean isRainBiome(Biome biome, BlockPos pos) {
-        return biome.getPrecipitationAt(pos) == Biome.Precipitation.RAIN && !shouldSnowGolemBurn(biome, pos);
+    public static boolean isRainBiome(Biome biome, BlockPos pos, int seaLevel) {
+        return biome.getPrecipitationAt(pos, seaLevel) == Biome.Precipitation.RAIN && !shouldSnowGolemBurn(biome, pos, seaLevel);
     }
 
-    public static boolean isSnowyBiome(Biome biome, BlockPos pos) {
-        return biome.getPrecipitationAt(pos) == Biome.Precipitation.SNOW;
+    public static boolean isSnowyBiome(Biome biome, BlockPos pos, int seaLevel) {
+        return biome.getPrecipitationAt(pos, seaLevel) == Biome.Precipitation.SNOW;
     }
 
-    private static boolean shouldSnowGolemBurn(Biome biome, BlockPos pos) {
-        return biome.getTemperature(pos) > 1.0F;
+    private static boolean shouldSnowGolemBurn(Biome biome, BlockPos pos, int seaLevel) {
+        return biome.getTemperature(pos, seaLevel) > 1.0F;
     }
 }

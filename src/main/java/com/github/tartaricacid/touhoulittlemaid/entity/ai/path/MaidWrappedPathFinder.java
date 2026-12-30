@@ -5,7 +5,6 @@ import com.github.tartaricacid.touhoulittlemaid.debug.target.DebugMaidManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.google.common.collect.Lists;
 import net.minecraft.core.BlockPos;
-import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.PathNavigationRegion;
 import net.minecraft.world.level.pathfinder.*;
@@ -35,7 +34,7 @@ public class MaidWrappedPathFinder extends PathFinder {
 
     @Nullable
     @Override
-    public Path findPath(ProfilerFiller profiler, Node node, Map<Target, BlockPos> targetPos, float maxRange, int accuracy, float searchDepthMultiplier) {
+    public Path findPath(Node node, Map<Target, BlockPos> targetPos, float maxRange, int accuracy, float searchDepthMultiplier) {
         if (TouhouLittleMaid.DEBUG && mob instanceof EntityMaid maid && DebugMaidManager.getDebuggingPlayer(maid) != null) {
             List<Node> tmpClosedSet = Lists.newArrayList();
             this.openSet = new BinaryHeap() {
@@ -46,7 +45,7 @@ public class MaidWrappedPathFinder extends PathFinder {
                     return pop;
                 }
             };
-            Path path = super.findPath(profiler, node, targetPos, maxRange, accuracy, searchDepthMultiplier);
+            Path path = super.findPath(node, targetPos, maxRange, accuracy, searchDepthMultiplier);
             if (path == null) {
                 return null;
             }
@@ -61,6 +60,6 @@ public class MaidWrappedPathFinder extends PathFinder {
             path.setDebug(openSet, closedSet, targetPos.keySet());
             return path;
         }
-        return super.findPath(profiler, node, targetPos, maxRange, accuracy, searchDepthMultiplier);
+        return super.findPath(node, targetPos, maxRange, accuracy, searchDepthMultiplier);
     }
 }

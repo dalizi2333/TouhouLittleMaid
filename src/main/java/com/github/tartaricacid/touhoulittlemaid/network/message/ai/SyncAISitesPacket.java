@@ -17,8 +17,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jetbrains.annotations.Nullable;
 
@@ -90,23 +88,24 @@ public record SyncAISitesPacket(
 
     public static void handle(SyncAISitesPacket message, IPayloadContext context) {
         if (context.flow().isClientbound()) {
-            context.enqueueWork(() -> onHandle(message));
+            context.enqueueWork(() -> Client.onHandle(message));
         }
     }
 
-    @OnlyIn(Dist.CLIENT)
-    private static void onHandle(SyncAISitesPacket message) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.screen instanceof LLMSiteEditorScreen editor) {
-            editor.getParentHub().reopenSelf(message.llmSites, message.ttsSites);
-        } else if (mc.screen instanceof TTSSiteEditorScreen editor) {
-            editor.getParentHub().reopenSelf(message.llmSites, message.ttsSites);
-        } else if (mc.screen instanceof AIChatSettingsHubScreen hubScreen) {
-            hubScreen.reopenSelf(message.llmSites, message.ttsSites);
-        } else if (mc.screen instanceof AIChatScreen screen) {
-            mc.setScreen(new AIChatSettingsLLMSiteScreen(screen, message.llmSites, message.ttsSites, message.insufficientPermissions));
-        } else {
-            mc.setScreen(AIChatSettingsHubScreen.openDefault(null, message.llmSites, message.ttsSites, message.insufficientPermissions));
+    private static final class Client {
+        private static void onHandle(SyncAISitesPacket message) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.screen instanceof LLMSiteEditorScreen editor) {
+                editor.getParentHub().reopenSelf(message.llmSites, message.ttsSites);
+            } else if (mc.screen instanceof TTSSiteEditorScreen editor) {
+                editor.getParentHub().reopenSelf(message.llmSites, message.ttsSites);
+            } else if (mc.screen instanceof AIChatSettingsHubScreen hubScreen) {
+                hubScreen.reopenSelf(message.llmSites, message.ttsSites);
+            } else if (mc.screen instanceof AIChatScreen screen) {
+                mc.setScreen(new AIChatSettingsLLMSiteScreen(screen, message.llmSites, message.ttsSites, message.insufficientPermissions));
+            } else {
+                mc.setScreen(AIChatSettingsHubScreen.openDefault(null, message.llmSites, message.ttsSites, message.insufficientPermissions));
+            }
         }
     }
 

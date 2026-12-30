@@ -1,31 +1,36 @@
 package com.github.tartaricacid.touhoulittlemaid.client.gui.block;
 
+import net.minecraft.util.ARGB;
+
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.client.gui.widget.button.BeaconEffectButton;
 import com.github.tartaricacid.touhoulittlemaid.data.PowerAttachment;
 import com.github.tartaricacid.touhoulittlemaid.init.InitDataAttachment;
 import com.github.tartaricacid.touhoulittlemaid.network.message.SetBeaconOverflowPackage;
 import com.github.tartaricacid.touhoulittlemaid.network.message.StorageAndTakePowerPackage;
-import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityMaidBeacon;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityMaidBeacon.BeaconEffect;
+import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityMaidBeacon;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraft.resources.Identifier;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 import java.text.DecimalFormat;
 
 public class MaidBeaconGui extends Screen {
-    private static final ResourceLocation BG = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/gui/maid_beacon.png");
+    private static final Identifier BG = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/gui/maid_beacon.png");
     private static final DecimalFormat DECIMAL_FORMAT = new DecimalFormat("0.00");
     private final TileEntityMaidBeacon beacon;
 
@@ -53,17 +58,17 @@ public class MaidBeaconGui extends Screen {
         this.addStorageAndTakeButton();
         this.addRenderableWidget(Button.builder(getOverflowDeleteButtonText(this.overflowDelete), b -> {
             this.overflowDelete = !this.overflowDelete;
-            PacketDistributor.sendToServer(new SetBeaconOverflowPackage(beacon.getBlockPos(), this.overflowDelete));
+            ClientPacketDistributor.sendToServer(new SetBeaconOverflowPackage(beacon.getBlockPos(), this.overflowDelete));
             this.init();
         }).pos(leftPos + 118, topPos + 94).size(154, 20).build());
     }
 
     private void addStorageAndTakeButton() {
         this.addRenderableWidget(Button.builder(Component.translatable("gui.touhou_little_maid.maid_beacon.add_one")
-                , b -> PacketDistributor.sendToServer(new StorageAndTakePowerPackage(beacon.getBlockPos(), 1, true))).pos(leftPos + 118, topPos + 72).size(76, 20).build());
+                , b -> ClientPacketDistributor.sendToServer(new StorageAndTakePowerPackage(beacon.getBlockPos(), 1, true))).pos(leftPos + 118, topPos + 72).size(76, 20).build());
 
         this.addRenderableWidget(Button.builder(Component.translatable("gui.touhou_little_maid.maid_beacon.min_one")
-                , b -> PacketDistributor.sendToServer(new StorageAndTakePowerPackage(beacon.getBlockPos(), 1, false))).pos(leftPos + 196, topPos + 72).size(76, 20).build());
+                , b -> ClientPacketDistributor.sendToServer(new StorageAndTakePowerPackage(beacon.getBlockPos(), 1, false))).pos(leftPos + 196, topPos + 72).size(76, 20).build());
     }
 
     private void addEffectButton(int start, int spacing, int y) {
@@ -90,25 +95,25 @@ public class MaidBeaconGui extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
-        super.render(graphics, mouseX, mouseY, partialTicks);
-        graphics.blit(BG, leftPos, topPos + 2, 0, 0, 142, 111);
-        graphics.blit(BG, leftPos + 118, topPos + 1, 44, 111, 154, 15);
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
+        super.extractRenderState(graphics, mouseX, mouseY, partialTicks);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, BG, leftPos, topPos + 2, 0, 0, 142, 111, 256, 256);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, BG, leftPos + 118, topPos + 1, 44, 111, 154, 15, 256, 256);
 
-        graphics.blit(BG, leftPos + 224, topPos + 44, 44, 126, 12, 12);
-        graphics.blit(BG, leftPos + 224, topPos + 58, 44, 138, 12, 12);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, BG, leftPos + 224, topPos + 44, 44, 126, 12, 12, 256, 256);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, BG, leftPos + 224, topPos + 58, 44, 138, 12, 12, 256, 256);
 
-        graphics.blit(BG, leftPos + 146, topPos + 46, 58, 128, 74, 9);
-        graphics.blit(BG, leftPos + 146, topPos + 59, 58, 128, 74, 9);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, BG, leftPos + 146, topPos + 46, 58, 128, 74, 9, 256, 256);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, BG, leftPos + 146, topPos + 59, 58, 128, 74, 9, 256, 256);
         float percent = beacon.getStoragePower() / beacon.getMaxStorage();
-        graphics.blit(BG, leftPos + 146, topPos + 48, 58, 138, (int) (74 * percent), 5);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, BG, leftPos + 146, topPos + 48, 58, 138, (int) (74 * percent), 5, 256, 256);
 
         this.renderPlayerPower(graphics);
-        graphics.drawString(font, DECIMAL_FORMAT.format(beacon.getStoragePower()), leftPos + 240, topPos + 46, 0xffffff);
+        graphics.text(font, DECIMAL_FORMAT.format(beacon.getStoragePower()), leftPos + 240, topPos + 46, 0xFFffffff);
         if (potionIndex == -1) {
-            this.drawCenteredString(graphics, font, I18n.get("gui.touhou_little_maid.maid_beacon.cost_power", DECIMAL_FORMAT.format(0)), leftPos + 195, topPos + 5, ChatFormatting.DARK_GRAY.getColor());
+            this.drawCenteredString(graphics, font, I18n.get("gui.touhou_little_maid.maid_beacon.cost_power", DECIMAL_FORMAT.format(0)), leftPos + 195, topPos + 5, ARGB.opaque(ChatFormatting.DARK_GRAY.getColor()));
         } else {
-            this.drawCenteredString(graphics, font, Component.translatable("gui.touhou_little_maid.maid_beacon.cost_power", DECIMAL_FORMAT.format(beacon.getEffectCost() * 900)).withStyle(ChatFormatting.RED), leftPos + 195, topPos + 5, 0xffffff);
+            this.drawCenteredString(graphics, font, Component.translatable("gui.touhou_little_maid.maid_beacon.cost_power", DECIMAL_FORMAT.format(beacon.getEffectCost() * 900)).withStyle(ChatFormatting.RED), leftPos + 195, topPos + 5, 0xFFFFFFFF);
         }
         this.renderables.stream().filter(b -> b instanceof BeaconEffectButton).forEach(b -> ((BeaconEffectButton) b).renderToolTip(graphics, this, mouseX, mouseY));
     }
@@ -119,22 +124,25 @@ public class MaidBeaconGui extends Screen {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        InputConstants.Key mouseKey = InputConstants.getKey(keyCode, scanCode);
+    public boolean keyPressed(KeyEvent event) {
+        int keyCode = event.key();
+        int scanCode = event.scancode();
+        int modifiers = event.modifiers();
+        InputConstants.Key mouseKey = InputConstants.getKey(event);
         if (this.minecraft != null && this.minecraft.options.keyInventory.isActiveAndMatches(mouseKey)) {
             this.onClose();
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 
-    private void renderPlayerPower(GuiGraphics graphics) {
+    private void renderPlayerPower(GuiGraphicsExtractor graphics) {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player != null) {
             PowerAttachment power = player.getData(InitDataAttachment.POWER_NUM);
             float percent = power.get() / PowerAttachment.MAX_POWER;
-            graphics.blit(BG, leftPos + 146, topPos + 61, 58, 143, (int) (74 * percent), 5);
-            graphics.drawString(font, DECIMAL_FORMAT.format(power.get()), leftPos + 240, topPos + 60, 0xffffff);
+            graphics.blit(RenderPipelines.GUI_TEXTURED, BG, leftPos + 146, topPos + 61, 58, 143, (int) (74 * percent), 5, 256, 256);
+            graphics.text(font, DECIMAL_FORMAT.format(power.get()), leftPos + 240, topPos + 60, 0xFFffffff);
         }
     }
 
@@ -143,11 +151,11 @@ public class MaidBeaconGui extends Screen {
                 Component.translatable("gui.touhou_little_maid.maid_beacon.overflow_delete_false");
     }
 
-    private void drawCenteredString(GuiGraphics graphics, Font font, String text, int pX, int pY, int color) {
-        graphics.drawString(font, text, pX - font.width(text) / 2, pY, color, false);
+    private void drawCenteredString(GuiGraphicsExtractor graphics, Font font, String text, int pX, int pY, int color) {
+        graphics.text(font, text, pX - font.width(text) / 2, pY, color, false);
     }
 
-    private void drawCenteredString(GuiGraphics graphics, Font font, Component text, int pX, int pY, int color) {
-        graphics.drawString(font, text, pX - font.width(text) / 2, pY, color, false);
+    private void drawCenteredString(GuiGraphicsExtractor graphics, Font font, Component text, int pX, int pY, int color) {
+        graphics.text(font, text, pX - font.width(text) / 2, pY, color, false);
     }
 }

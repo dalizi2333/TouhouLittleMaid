@@ -16,7 +16,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.InputEvent;
@@ -28,7 +27,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.function.Consumer;
 
-@OnlyIn(Dist.CLIENT)
 @EventBusSubscriber(value = Dist.CLIENT)
 public class STTChatKey {
     public static final KeyMapping STT_CHAT_KEY = new KeyMapping("key.touhou_little_maid.stt_chat.desc",
@@ -36,7 +34,7 @@ public class STTChatKey {
             KeyModifier.NONE,
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_X,
-            "key.category.touhou_little_maid");
+            DismountBroomKey.CATEGORY);
 
     @SubscribeEvent
     public static void onSttChatPress(InputEvent.Key event) {
@@ -69,8 +67,7 @@ public class STTChatKey {
 
     @SuppressWarnings("removal")
     private static boolean keyIsMatch(InputEvent.Key event) {
-        return STT_CHAT_KEY.matches(event.getKey(), event.getScanCode())
-               && STT_CHAT_KEY.getKeyModifier().equals(KeyModifier.getActiveModifier());
+        return STT_CHAT_KEY.isActiveAndMatches(InputConstants.getKey(event.getKeyEvent()));
     }
 
     private static void getNearestMaid(LocalPlayer player, Consumer<EntityMaid> consumer, boolean isStart) {

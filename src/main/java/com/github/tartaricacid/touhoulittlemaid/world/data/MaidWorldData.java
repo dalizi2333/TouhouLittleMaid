@@ -1,29 +1,33 @@
 package com.github.tartaricacid.touhoulittlemaid.world.data;
 
+import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityTombstone;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.util.MaidOwnership;
+import com.github.tartaricacid.touhoulittlemaid.util.MaidTagIO;
+
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtUtils;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.storage.DimensionDataStorage;
+import net.minecraft.world.level.saveddata.SavedDataType;
 import org.jetbrains.annotations.NotNull;
 
-import javax.annotation.Nullable;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import javax.annotation.Nullable;
 
 public class MaidWorldData extends SavedData {
     private static final String IDENTIFIER = "touhou_little_maid_world_data";
@@ -32,10 +36,11 @@ public class MaidWorldData extends SavedData {
     private final Map<UUID, List<MaidInfo>> infos = Maps.newHashMap();
     private final Map<UUID, List<MaidInfo>> tombstones = Maps.newHashMap();
 
-    public static SavedData.Factory<MaidWorldData> factory() {
-        // 可能是 ENTITY_CHUNK 吧
-        return new SavedData.Factory<>(MaidWorldData::new, MaidWorldData::load, DataFixTypes.ENTITY_CHUNK);
-    }
+    public static final SavedDataType<MaidWorldData> TYPE = new SavedDataType<>(
+            Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, IDENTIFIER), level -> new MaidWorldData(), level -> {
+                HolderLookup.Provider registry = level == null ? RegistryAccess.EMPTY : level.registryAccess();
+                return CompoundTag.CODEC.xmap(tag -> load(tag, registry), data -> data.save(new CompoundTag(), registry));
+            });
 
     @Nullable
     public static MaidWorldData get(Level level) {
@@ -44,51 +49,48 @@ public class MaidWorldData extends SavedData {
             if (overWorld == null) {
                 return null;
             }
-            DimensionDataStorage storage = overWorld.getDataStorage();
-            MaidWorldData data = storage.computeIfAbsent(MaidWorldData.factory(), IDENTIFIER);
-            data.setDirty();
-            return data;
+            return overWorld.getDataStorage().computeIfAbsent(TYPE);
         }
         return null;
     }
 
     public static MaidWorldData load(CompoundTag tag, HolderLookup.@NotNull Provider provider) {
         MaidWorldData data = new MaidWorldData();
-        if (tag.contains(MAID_INFOS_TAG, Tag.TAG_COMPOUND)) {
-            CompoundTag infosTag = tag.getCompound(MAID_INFOS_TAG);
-            for (String key : infosTag.getAllKeys()) {
-                ListTag listTag = infosTag.getList(key, Tag.TAG_COMPOUND);
+        if ((tag.get(MAID_INFOS_TAG) instanceof CompoundTag)) {
+            CompoundTag infosTag = tag.getCompoundOrEmpty(MAID_INFOS_TAG);
+            for (String key : infosTag.keySet()) {
+                ListTag listTag = infosTag.getListOrEmpty(key);
                 for (int i = 0; i < listTag.size(); i++) {
-                    CompoundTag infoTag = listTag.getCompound(i);
-                    String dimension = infoTag.getString("Dimension");
-                    @Nullable BlockPos chunkPos = NbtUtils.readBlockPos(infoTag, "ChunkPos").orElse(null);
+                    CompoundTag infoTag = listTag.getCompoundOrEmpty(i);
+                    String dimension = infoTag.getStringOr("Dimension", "");
+                    @Nullable BlockPos chunkPos = infoTag.read("ChunkPos", BlockPos.CODEC).orElse(null);
                     if (chunkPos == null) {
                         continue;
                     }
-                    UUID ownerId = infoTag.getUUID("OwnerId");
-                    UUID maidId = infoTag.getUUID("MaidId");
-                    long timestamp = infoTag.getLong("Timestamp");
-                    MutableComponent name = Component.Serializer.fromJson(infoTag.getString("Name"), provider);
+                    UUID ownerId = infoTag.read("OwnerId", UUIDUtil.CODEC).orElseThrow();
+                    UUID maidId = infoTag.read("MaidId", UUIDUtil.CODEC).orElseThrow();
+                    long timestamp = infoTag.getLongOr("Timestamp", 0L);
+                    MutableComponent name = MaidTagIO.fromJson(infoTag.getStringOr("Name", ""), provider);
                     List<MaidInfo> maidInfos = data.infos.computeIfAbsent(ownerId, uuid -> Lists.newArrayList());
                     maidInfos.add(new MaidInfo(dimension, chunkPos, ownerId, maidId, timestamp, name));
                 }
             }
         }
-        if (tag.contains(MAID_TOMBSTONES_TAG, Tag.TAG_COMPOUND)) {
-            CompoundTag tombstonesTag = tag.getCompound(MAID_TOMBSTONES_TAG);
-            for (String key : tombstonesTag.getAllKeys()) {
-                ListTag listTag = tombstonesTag.getList(key, Tag.TAG_COMPOUND);
+        if ((tag.get(MAID_TOMBSTONES_TAG) instanceof CompoundTag)) {
+            CompoundTag tombstonesTag = tag.getCompoundOrEmpty(MAID_TOMBSTONES_TAG);
+            for (String key : tombstonesTag.keySet()) {
+                ListTag listTag = tombstonesTag.getListOrEmpty(key);
                 for (int i = 0; i < listTag.size(); i++) {
-                    CompoundTag infoTag = listTag.getCompound(i);
-                    String dimension = infoTag.getString("Dimension");
-                    @Nullable BlockPos chunkPos = NbtUtils.readBlockPos(infoTag, "ChunkPos").orElse(null);
+                    CompoundTag infoTag = listTag.getCompoundOrEmpty(i);
+                    String dimension = infoTag.getStringOr("Dimension", "");
+                    @Nullable BlockPos chunkPos = infoTag.read("ChunkPos", BlockPos.CODEC).orElse(null);
                     if (chunkPos == null) {
                         continue;
                     }
-                    UUID ownerId = infoTag.getUUID("OwnerId");
-                    UUID tombstoneId = infoTag.getUUID("TombstoneId");
-                    long timestamp = infoTag.getLong("Timestamp");
-                    MutableComponent name = Component.Serializer.fromJson(infoTag.getString("Name"), provider);
+                    UUID ownerId = infoTag.read("OwnerId", UUIDUtil.CODEC).orElseThrow();
+                    UUID tombstoneId = infoTag.read("TombstoneId", UUIDUtil.CODEC).orElseThrow();
+                    long timestamp = infoTag.getLongOr("Timestamp", 0L);
+                    MutableComponent name = MaidTagIO.fromJson(infoTag.getStringOr("Name", ""), provider);
                     List<MaidInfo> tombstoneInfos = data.tombstones.computeIfAbsent(ownerId, uuid -> Lists.newArrayList());
                     tombstoneInfos.add(new MaidInfo(dimension, chunkPos, ownerId, tombstoneId, timestamp, name));
                 }
@@ -97,7 +99,6 @@ public class MaidWorldData extends SavedData {
         return data;
     }
 
-    @Override
     public @NotNull CompoundTag save(CompoundTag tag, HolderLookup.@NotNull Provider provider) {
         CompoundTag infosTag = new CompoundTag();
         infos.forEach((id, data) -> {
@@ -108,11 +109,11 @@ public class MaidWorldData extends SavedData {
                 }
                 CompoundTag infoTag = new CompoundTag();
                 infoTag.putString("Dimension", info.getDimension());
-                infoTag.put("ChunkPos", NbtUtils.writeBlockPos(info.getChunkPos()));
-                infoTag.putUUID("OwnerId", info.getOwnerId());
-                infoTag.putUUID("MaidId", info.getEntityId());
+                infoTag.store("ChunkPos", BlockPos.CODEC, info.getChunkPos());
+                infoTag.store("OwnerId", UUIDUtil.CODEC, info.getOwnerId());
+                infoTag.store("MaidId", UUIDUtil.CODEC, info.getEntityId());
                 infoTag.putLong("Timestamp", info.getTimestamp());
-                infoTag.putString("Name", Component.Serializer.toJson(info.getName(), provider));
+                infoTag.putString("Name", MaidTagIO.toJson(info.getName(), provider));
                 listTag.add(infoTag);
             });
             infosTag.put(id.toString(), listTag);
@@ -127,11 +128,11 @@ public class MaidWorldData extends SavedData {
                 }
                 CompoundTag infoTag = new CompoundTag();
                 infoTag.putString("Dimension", info.getDimension());
-                infoTag.put("ChunkPos", NbtUtils.writeBlockPos(info.getChunkPos()));
-                infoTag.putUUID("OwnerId", info.getOwnerId());
-                infoTag.putUUID("TombstoneId", info.getEntityId());
+                infoTag.store("ChunkPos", BlockPos.CODEC, info.getChunkPos());
+                infoTag.store("OwnerId", UUIDUtil.CODEC, info.getOwnerId());
+                infoTag.store("TombstoneId", UUIDUtil.CODEC, info.getEntityId());
                 infoTag.putLong("Timestamp", info.getTimestamp());
-                infoTag.putString("Name", Component.Serializer.toJson(info.getName(), provider));
+                infoTag.putString("Name", MaidTagIO.toJson(info.getName(), provider));
                 listTag.add(infoTag);
             });
             tombstonesTag.put(id.toString(), listTag);
@@ -149,9 +150,9 @@ public class MaidWorldData extends SavedData {
     }
 
     public void addInfo(EntityMaid maid) {
-        String dimension = maid.level.dimension().location().toString();
+        String dimension = maid.level.dimension().identifier().toString();
         BlockPos chunkPos = maid.blockPosition();
-        UUID ownerId = maid.getOwnerUUID();
+        UUID ownerId = MaidOwnership.ownerId(maid);
         UUID maidId = maid.getUUID();
         long timestamp = System.currentTimeMillis();
         Component name = maid.getDisplayName();
@@ -159,7 +160,7 @@ public class MaidWorldData extends SavedData {
     }
 
     public void removeInfo(EntityMaid maid) {
-        UUID ownerId = maid.getOwnerUUID();
+        UUID ownerId = MaidOwnership.ownerId(maid);
         if (this.infos.containsKey(ownerId)) {
             UUID maidId = maid.getUUID();
             this.infos.get(ownerId).removeIf(info -> info.getEntityId().equals(maidId));
@@ -185,9 +186,9 @@ public class MaidWorldData extends SavedData {
     }
 
     public void addTombstones(EntityMaid maid, EntityTombstone tombstone) {
-        String dimension = maid.level.dimension().location().toString();
+        String dimension = maid.level.dimension().identifier().toString();
         BlockPos chunkPos = tombstone.blockPosition();
-        UUID ownerId = maid.getOwnerUUID();
+        UUID ownerId = MaidOwnership.ownerId(maid);
         UUID tombstoneId = tombstone.getUUID();
         long timestamp = System.currentTimeMillis();
         Component name = maid.getDisplayName();

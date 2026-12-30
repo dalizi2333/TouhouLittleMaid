@@ -1,15 +1,17 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.item;
 
-import com.github.tartaricacid.touhoulittlemaid.client.entity.GeckoChairEntity;
-import com.github.tartaricacid.touhoulittlemaid.client.model.bedrock.BedrockModel;
-import com.github.tartaricacid.touhoulittlemaid.client.resource.CustomPackLoader;
 import com.github.tartaricacid.touhoulittlemaid.config.subconfig.ChairConfig;
+import com.github.tartaricacid.touhoulittlemaid.init.InitEntities;
 import com.github.tartaricacid.touhoulittlemaid.init.InitItems;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemChair;
 import com.github.tartaricacid.touhoulittlemaid.network.message.OpenChairGuiPackage;
+import com.github.tartaricacid.touhoulittlemaid.util.MaidTagIO;
+
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.nbt.ByteTag;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
-import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.FloatTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -21,23 +23,24 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityReference;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.AABB;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.fml.util.thread.EffectiveSide;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 
 import static com.github.tartaricacid.touhoulittlemaid.init.InitDataComponent.*;
 
@@ -45,23 +48,18 @@ public class EntityChair extends AbstractEntityFromItem {
     public static final EntityType<EntityChair> TYPE = EntityType.Builder.<EntityChair>of(EntityChair::new, MobCategory.MISC)
             .sized(0.875f, 0.5f)
             .clientTrackingRange(10)
-            .build("chair");
+            .build(InitEntities.key("chair"));
 
     private static final EntityDataAccessor<String> MODEL_ID = SynchedEntityData.defineId(EntityChair.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Float> MOUNTED_HEIGHT = SynchedEntityData.defineId(EntityChair.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Boolean> TAMEABLE_CAN_RIDE = SynchedEntityData.defineId(EntityChair.class, EntityDataSerializers.BOOLEAN);
-    private static final EntityDataAccessor<Optional<UUID>> OWNER_UUID = SynchedEntityData.defineId(EntityChair.class, EntityDataSerializers.OPTIONAL_UUID);
+    private static final EntityDataAccessor<Optional<EntityReference<LivingEntity>>> OWNER_UUID = SynchedEntityData.defineId(EntityChair.class, EntityDataSerializers.OPTIONAL_LIVING_ENTITY_REFERENCE);
 
     private static final String DEFAULT_MODEL_ID = "touhou_little_maid:cushion";
 
-    @OnlyIn(Dist.CLIENT)
-    private GeckoChairEntity animatable;
 
     protected EntityChair(EntityType<EntityChair> type, Level worldIn) {
         super(type, worldIn);
-        if (worldIn.isClientSide()) {
-            this.animatable = new GeckoChairEntity(this);
-        }
     }
 
     public EntityChair(Level worldIn) {
@@ -88,7 +86,7 @@ public class EntityChair extends AbstractEntityFromItem {
         if (!isTameableCanRide()) {
             return;
         }
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             List<TamableAnimal> list = level.getEntitiesOfClass(TamableAnimal.class,
                     getBoundingBox().expandTowards(0, 0.5, 0),
                     e -> !e.isInSittingPose() && !e.isPassenger() && e.getPassengers().isEmpty());
@@ -106,7 +104,7 @@ public class EntityChair extends AbstractEntityFromItem {
     }
 
     @Override
-    public InteractionResult interact(Player player, InteractionHand hand) {
+    public InteractionResult interact(Player player, InteractionHand hand, Vec3 location) {
         if (player.isShiftKeyDown()) {
             if (player.getItemInHand(hand).interactLivingEntity(player, this, hand).consumesAction()) {
                 return InteractionResult.SUCCESS;
@@ -115,7 +113,7 @@ public class EntityChair extends AbstractEntityFromItem {
                 PacketDistributor.sendToPlayer(serverPlayer, new OpenChairGuiPackage(getId()));
             }
         } else {
-            if (!level.isClientSide && getPassengers().isEmpty() && !player.isPassenger()) {
+            if (!level.isClientSide() && getPassengers().isEmpty() && !player.isPassenger()) {
                 player.startRiding(this);
             }
         }
@@ -123,15 +121,6 @@ public class EntityChair extends AbstractEntityFromItem {
     }
 
     @Nonnull
-    @Override
-    @OnlyIn(Dist.CLIENT)
-    public AABB getBoundingBoxForCulling() {
-        BedrockModel<EntityChair> model = CustomPackLoader.CHAIR_MODELS.getModel(getModelId()).orElse(null);
-        if (model == null) {
-            return super.getBoundingBoxForCulling();
-        }
-        return model.getRenderBoundingBox().move(position());
-    }
 
     @Override
     protected Vec3 getPassengerAttachmentPoint(Entity entity, EntityDimensions dimensions, float partialTick) {
@@ -157,29 +146,32 @@ public class EntityChair extends AbstractEntityFromItem {
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
-        if (compound.contains(MODEL_ID_TAG_NAME, Tag.TAG_STRING)) {
-            setModelId(compound.getString(MODEL_ID_TAG_NAME));
+    public void readAdditionalSaveData(ValueInput input) {
+        CompoundTag compound = MaidTagIO.fields(input);
+        super.readAdditionalSaveData(input);
+        if ((compound.get(MODEL_ID_TAG_NAME) instanceof StringTag)) {
+            setModelId(compound.getStringOr(MODEL_ID_TAG_NAME, ""));
         }
-        if (compound.contains(MOUNTED_HEIGHT_TAG_NAME, Tag.TAG_FLOAT)) {
-            setMountedHeight(compound.getFloat(MOUNTED_HEIGHT_TAG_NAME));
+        if ((compound.get(MOUNTED_HEIGHT_TAG_NAME) instanceof FloatTag)) {
+            setMountedHeight(compound.getFloatOr(MOUNTED_HEIGHT_TAG_NAME, 0F));
         }
-        if (compound.contains(TAMEABLE_CAN_RIDE_TAG_NAME, Tag.TAG_BYTE)) {
-            setTameableCanRide(compound.getBoolean(TAMEABLE_CAN_RIDE_TAG_NAME));
+        if ((compound.get(TAMEABLE_CAN_RIDE_TAG_NAME) instanceof ByteTag)) {
+            setTameableCanRide(compound.getBooleanOr(TAMEABLE_CAN_RIDE_TAG_NAME, false));
         }
         if (compound.contains(OWNER_UUID_TAG_NAME)) {
-            setOwnerUUID(NbtUtils.loadUUID(Objects.requireNonNull(compound.get(OWNER_UUID_TAG_NAME))));
+            setOwnerUUID(compound.read(OWNER_UUID_TAG_NAME, UUIDUtil.CODEC).orElse(null));
         }
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput output) {
+        CompoundTag compound = new CompoundTag();
+        super.addAdditionalSaveData(output);
         compound.putString(MODEL_ID_TAG_NAME, getModelId());
         compound.putFloat(MOUNTED_HEIGHT_TAG_NAME, getMountedHeight());
         compound.putBoolean(TAMEABLE_CAN_RIDE_TAG_NAME, isTameableCanRide());
-        this.getOwnerUUID().ifPresent(uuid -> compound.putUUID(OWNER_UUID_TAG_NAME, uuid));
+        this.getOwnerUUID().ifPresent(uuid -> compound.store(OWNER_UUID_TAG_NAME, UUIDUtil.CODEC, uuid));
+        output.store(compound);
     }
 
     @Nullable
@@ -218,11 +210,11 @@ public class EntityChair extends AbstractEntityFromItem {
     }
 
     public Optional<UUID> getOwnerUUID() {
-        return this.entityData.get(OWNER_UUID);
+        return this.entityData.get(OWNER_UUID).map(EntityReference::getUUID);
     }
 
     public void setOwnerUUID(@Nullable UUID uuid) {
-        this.entityData.set(OWNER_UUID, Optional.ofNullable(uuid));
+        this.entityData.set(OWNER_UUID, Optional.ofNullable(uuid).map(EntityReference::<LivingEntity>of));
     }
 
     public void setOwner(@Nullable Player player) {
@@ -274,8 +266,5 @@ public class EntityChair extends AbstractEntityFromItem {
                 new ItemChair.Data(getModelId(), getMountedHeight(), isTameableCanRide(), isNoGravity()));
     }
 
-    @OnlyIn(Dist.CLIENT)
-    public GeckoChairEntity getAnimatableEntity() {
-        return animatable;
-    }
+
 }

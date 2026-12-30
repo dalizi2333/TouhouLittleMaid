@@ -1,5 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.client.gui.entity.maid.ai;
 
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+
 import com.github.tartaricacid.touhoulittlemaid.ai.manager.entity.UserPromptContexts;
 import com.github.tartaricacid.touhoulittlemaid.ai.manager.response.ResponseChat;
 import com.github.tartaricacid.touhoulittlemaid.ai.service.llm.LLMMessage;
@@ -11,7 +13,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.network.message.ai.ClearMaidAIDataPacket;
 import com.google.common.collect.Lists;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
@@ -20,9 +22,8 @@ import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
-import net.neoforged.neoforge.network.PacketDistributor;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.Nullable;
 
@@ -51,7 +52,7 @@ public class HistoryAIChatScreen extends Screen {
 
     private final EntityMaid maid;
     private final @Nullable Screen parent;
-    private final ResourceLocation playerSkin;
+    private final Identifier playerSkin;
     private final List<LLMMessage> history = Lists.newArrayList();
     private final List<Renderable> historyWidgets = Lists.newArrayList();
 
@@ -134,7 +135,7 @@ public class HistoryAIChatScreen extends Screen {
                     this.historyWidgets.clear();
                     this.summaryText = StringUtils.EMPTY;
                     this.maid.getAiChatManager().clearAllChatMemory();
-                    PacketDistributor.sendToServer(new ClearMaidAIDataPacket(this.maid.getId()));
+                    ClientPacketDistributor.sendToServer(new ClearMaidAIDataPacket(this.maid.getId()));
                     this.init();
                 }
                 this.getMinecraft().setScreen(this);
@@ -171,26 +172,26 @@ public class HistoryAIChatScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
-        super.render(graphics, mouseX, mouseY, partialTicks);
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
+        super.extractRenderState(graphics, mouseX, mouseY, partialTicks);
 
-        graphics.drawCenteredString(font, HISTORY_TITLE, posX + 210, 8, 0xFFFFFF);
+        graphics.centeredText(font, HISTORY_TITLE, posX + 210, 8, 0xFFFFFFFF);
         this.renderSummaryPanel(graphics);
 
         if (this.historyWidgets.isEmpty()) {
             List<FormattedCharSequence> split = font.split(HISTORY_EMPTY, 150);
             for (int i = 0; i < split.size(); i++) {
                 int height = i * font.lineHeight;
-                graphics.drawCenteredString(font, split.get(i), posX, this.historyTop + 15 + height, 0xff5555);
+                graphics.centeredText(font, split.get(i), posX, this.historyTop + 15 + height, 0xFFff5555);
             }
         } else {
             graphics.enableScissor(posX - 128, this.historyTop, posX + 128, this.historyBottom);
-            graphics.pose().pushPose();
-            graphics.pose().translate(0, scroll, 0);
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(0, (float) scroll);
             for (Renderable renderable : this.historyWidgets) {
-                renderable.render(graphics, mouseX, mouseY, partialTicks);
+                renderable.extractRenderState(graphics, mouseX, mouseY, partialTicks);
             }
-            graphics.pose().popPose();
+            graphics.pose().popMatrix();
             graphics.disableScissor();
         }
     }
@@ -291,7 +292,7 @@ public class HistoryAIChatScreen extends Screen {
         }
     }
 
-    private void renderSummaryPanel(GuiGraphics graphics) {
+    private void renderSummaryPanel(GuiGraphicsExtractor graphics) {
         int left = this.getRightColumnLeft();
         int right = left + SUMMARY_WIDTH;
 
@@ -299,7 +300,7 @@ public class HistoryAIChatScreen extends Screen {
         graphics.fill(left, this.summaryTop, right, this.summaryTop + 1, 0x66FFFFFF);
         graphics.fill(left, this.summaryBottom - 1, right, this.summaryBottom, 0x66FFFFFF);
 
-        graphics.drawCenteredString(font, SUMMARY_TITLE, left + SUMMARY_WIDTH / 2, this.summaryTop + 6, 0xFFFFFF);
+        graphics.centeredText(font, SUMMARY_TITLE, left + SUMMARY_WIDTH / 2, this.summaryTop + 6, 0xFFFFFFFF);
 
         // 依据窗口大小，调整 summary 的显示内容
         if (this.linesCache == null) {
@@ -308,17 +309,17 @@ public class HistoryAIChatScreen extends Screen {
         }
 
         // 渲染缩放字符大小的 summary
-        graphics.pose().pushPose();
-        graphics.pose().scale(SUMMARY_TEXT_SCALE, SUMMARY_TEXT_SCALE, 1);
+        graphics.pose().pushMatrix();
+        graphics.pose().scale(SUMMARY_TEXT_SCALE, SUMMARY_TEXT_SCALE);
 
-        int color = StringUtils.isBlank(this.summaryText) ? 0x999999 : 0xDDDDDD;
+        int color = StringUtils.isBlank(this.summaryText) ? 0xFF999999 : 0xFFDDDDDD;
         float x = (left + 6) / SUMMARY_TEXT_SCALE;
         float y = (this.summaryTop + 22) / SUMMARY_TEXT_SCALE;
         for (int i = 0; i < this.linesCache.size(); i++) {
-            graphics.drawString(font, this.linesCache.get(i), (int) x, (int) (y + i * font.lineHeight), color, false);
+            graphics.text(font, this.linesCache.get(i), (int) x, (int) (y + i * font.lineHeight), color, false);
         }
 
-        graphics.pose().popPose();
+        graphics.pose().popMatrix();
     }
 
     private int getSummaryPanelHeight() {
@@ -387,12 +388,12 @@ public class HistoryAIChatScreen extends Screen {
         return lines;
     }
 
-    private ResourceLocation getPlayerSkin() {
+    private Identifier getPlayerSkin() {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         if (player == null) {
             return DefaultPlayerSkin.getDefaultTexture();
         }
-        return mc.getSkinManager().getInsecureSkin(player.getGameProfile()).texture();
+        return player.getSkin().body().texturePath();
     }
 }

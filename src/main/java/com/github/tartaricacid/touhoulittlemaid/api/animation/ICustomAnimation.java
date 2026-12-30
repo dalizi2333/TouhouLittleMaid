@@ -1,7 +1,6 @@
 package com.github.tartaricacid.touhoulittlemaid.api.animation;
 
 import com.github.tartaricacid.simplebedrockmodel.client.bedrock.model.BedrockPart;
-import com.github.tartaricacid.touhoulittlemaid.geckolib3.geo.animated.AnimatedGeoModel;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.world.entity.LivingEntity;
 
@@ -78,8 +77,4 @@ public interface ICustomAnimation<T extends LivingEntity> {
      * @param netHeadYaw      实体的头部 Y Rot，单位为角度
      * @param headPitch       实体的头部 X Rot，单位为角度
      */
-    default void setGeckoRotationAngles(T entity, AnimatedGeoModel model,
-                                        float limbSwing, float limbSwingAmount, float ageInTicks,
-                                        float netHeadYaw, float headPitch) {
-    }
 }

@@ -1,20 +1,23 @@
 package com.github.tartaricacid.touhoulittlemaid.client.model;
 
+import com.github.tartaricacid.simplebedrockmodel.client.bedrock.AbstractBedrockModel;
 import com.github.tartaricacid.simplebedrockmodel.client.bedrock.model.BedrockPart;
 import com.github.tartaricacid.touhoulittlemaid.client.model.bedrock.SimpleBedrockModel;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.BedrockModelLoader;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.world.entity.Entity;
 
 import java.util.Objects;
 
-public class CChessPiecesModel {
+public class CChessPiecesModel extends AbstractBedrockModel {
     private final BedrockPart main;
 
     public CChessPiecesModel(String name) {
         SimpleBedrockModel<Entity> model = BedrockModelLoader.getModel(BedrockModelLoader.CCHESS_PIECES);
         this.main = Objects.requireNonNull(model).getPart(name);
+        this.shouldRender.add(main);
     }
 
     public static CChessPiecesModel[] initModel() {

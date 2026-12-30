@@ -1,12 +1,13 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.ai.goal;
 
+import net.minecraft.server.level.ServerLevel;
+
 import com.github.tartaricacid.touhoulittlemaid.datagen.tag.TagEntity;
 import com.github.tartaricacid.touhoulittlemaid.entity.monster.EntityFairy;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.target.TargetGoal;
 import net.minecraft.world.entity.ai.targeting.TargetingConditions;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 
 import javax.annotation.Nullable;
@@ -39,10 +40,13 @@ public class FairyNearestAttackableTargetGoal<T extends LivingEntity> extends Ta
     }
 
     private void findTarget() {
-        Level level = this.mob.level;
+        if (!(this.mob.level() instanceof ServerLevel level)) {
+            this.target = null;
+            return;
+        }
         AABB searchArea = this.getTargetSearchArea(this.getFollowDistance());
         List<LivingEntity> entities = level.getEntitiesOfClass(LivingEntity.class, searchArea,
-                e -> e.getType().is(TagEntity.MAID_FAIRY_ATTACK_GOAL));
+                e -> e.getType().builtInRegistryHolder().is(TagEntity.MAID_FAIRY_ATTACK_GOAL));
         this.target = level.getNearestEntity(entities, this.targetConditions, this.mob, this.mob.getX(), this.mob.getEyeY(), this.mob.getZ());
     }
 

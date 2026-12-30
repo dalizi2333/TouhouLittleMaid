@@ -1,9 +1,10 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.passive;
 
+import net.minecraft.nbt.IntTag;
+
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.init.InitSounds;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.syncher.SynchedEntityData;
 
 import static com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid.GAME_SKILL;
@@ -30,8 +31,8 @@ public class MaidGameRecordManager {
     }
 
     void readAdditionalSaveData(CompoundTag compound) {
-        if (compound.contains(GAME_SKILL_TAG, Tag.TAG_COMPOUND)) {
-            setGameSkill(compound.getCompound(GAME_SKILL_TAG));
+        if ((compound.get(GAME_SKILL_TAG) instanceof CompoundTag)) {
+            setGameSkill(compound.getCompoundOrEmpty(GAME_SKILL_TAG));
         }
     }
 
@@ -59,16 +60,16 @@ public class MaidGameRecordManager {
 
     public int getGomokuWinCount() {
         CompoundTag gameSkill = this.getGameSkill();
-        if (gameSkill.contains(GOMOKU, Tag.TAG_INT)) {
-            return gameSkill.getInt(GOMOKU);
+        if ((gameSkill.get(GOMOKU) instanceof IntTag)) {
+            return gameSkill.getIntOr(GOMOKU, 0);
         }
         return 0;
     }
 
     public void increaseGomokuWinCount() {
         CompoundTag gameSkill = this.getGameSkill();
-        if (gameSkill.contains(GOMOKU, Tag.TAG_INT)) {
-            gameSkill.putInt(GOMOKU, gameSkill.getInt(GOMOKU) + 1);
+        if ((gameSkill.get(GOMOKU) instanceof IntTag)) {
+            gameSkill.putInt(GOMOKU, gameSkill.getIntOr(GOMOKU, 0) + 1);
         } else {
             gameSkill.putInt(GOMOKU, 1);
         }

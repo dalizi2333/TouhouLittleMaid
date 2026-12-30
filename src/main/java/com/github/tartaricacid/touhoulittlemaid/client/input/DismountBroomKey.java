@@ -1,29 +1,29 @@
 package com.github.tartaricacid.touhoulittlemaid.client.input;
 
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+
 import com.github.tartaricacid.touhoulittlemaid.network.message.DismountPackage;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import net.neoforged.neoforge.client.settings.KeyModifier;
-import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 
-@OnlyIn(Dist.CLIENT)
 @EventBusSubscriber(value = Dist.CLIENT)
 public class DismountBroomKey {
+    public static final KeyMapping.Category CATEGORY = new KeyMapping.Category(net.minecraft.resources.Identifier.parse("touhou_little_maid:maid"));
     public static final KeyMapping DISMOUNT_KEY = new KeyMapping("key.touhou_little_maid.dismount.desc",
             KeyConflictContext.IN_GAME,
             KeyModifier.NONE,
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_C,
-            "key.category.touhou_little_maid");
+            DismountBroomKey.CATEGORY);
 
     @SubscribeEvent
     public static void onDismountPress(InputEvent.Key event) {
@@ -37,15 +37,14 @@ public class DismountBroomKey {
             }
             DISMOUNT_KEY.consumeClick();
             if (event.getAction() == GLFW.GLFW_RELEASE) {
-                PacketDistributor.sendToServer(new DismountPackage(DismountPackage.DISMOUNT_BROOM));
+                ClientPacketDistributor.sendToServer(new DismountPackage(DismountPackage.DISMOUNT_BROOM));
             }
         }
     }
 
     @SuppressWarnings("removal")
     private static boolean keyIsMatch(InputEvent.Key event) {
-        return DISMOUNT_KEY.matches(event.getKey(), event.getScanCode())
-                && DISMOUNT_KEY.getKeyModifier().equals(KeyModifier.getActiveModifier());
+        return DISMOUNT_KEY.isActiveAndMatches(InputConstants.getKey(event.getKeyEvent()));
     }
 
     private static boolean isInGame() {

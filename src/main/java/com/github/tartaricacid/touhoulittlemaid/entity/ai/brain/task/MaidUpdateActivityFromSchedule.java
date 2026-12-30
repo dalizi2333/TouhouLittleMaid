@@ -21,18 +21,18 @@ public class MaidUpdateActivityFromSchedule extends Behavior<EntityMaid> {
     @Override
     protected void start(ServerLevel level, EntityMaid maid, long gameTime) {
         Brain<EntityMaid> brain = maid.getBrain();
-        long dayTime = level.getDayTime();
+        long dayTime = level.getOverworldClockTime();
 
         // 让女仆在切换日程表时能够改变自己的活动范围
         if (gameTime - brain.lastScheduleUpdate > 20L) {
-            Activity activity = brain.getSchedule().getActivityAt((int) (dayTime % 24000L));
+            Activity activity = maid.getSchedule().activityAt(dayTime);
             if (this.cacheActivity == null) {
                 this.cacheActivity = activity;
             }
             if (!this.cacheActivity.equals(activity) && maid.isHomeModeEnable() && maid.canBrainMoving()) {
                 this.cacheActivity = activity;
-                maid.getSchedulePos().restrictTo(maid);
-                BehaviorUtils.setWalkAndLookTargetMemories(maid, maid.getRestrictCenter(), 0.7f, 3);
+                maid.getSchedulePos().setHomeTo(maid);
+                BehaviorUtils.setWalkAndLookTargetMemories(maid, maid.getHomePosition(), 0.7f, 3);
             }
         }
 
@@ -56,11 +56,11 @@ public class MaidUpdateActivityFromSchedule extends Behavior<EntityMaid> {
     }
 
     private static void updateActivityFromSchedule(ServerLevel level, EntityMaid maid, Brain<EntityMaid> brain, long gameTime) {
-        long dayTime = level.getDayTime();
+        long dayTime = level.getOverworldClockTime();
         if (maid.isMaidInSittingPose() || maid.isPassenger()) {
             if (gameTime - brain.lastScheduleUpdate > 20L) {
                 brain.lastScheduleUpdate = gameTime;
-                Activity activity = brain.getSchedule().getActivityAt((int) (dayTime % 24000L));
+                Activity activity = maid.getSchedule().activityAt(dayTime);
                 Activity riderActivity;
                 if (activity.equals(Activity.WORK)) {
                     riderActivity = InitEntities.RIDE_WORK.get();
@@ -88,7 +88,13 @@ public class MaidUpdateActivityFromSchedule extends Behavior<EntityMaid> {
                 }
             }
         } else {
-            brain.updateActivityFromSchedule(dayTime, level.getGameTime());
+            if (gameTime - brain.lastScheduleUpdate > 20L) {
+                brain.lastScheduleUpdate = gameTime;
+                Activity activity = maid.getSchedule().activityAt(dayTime);
+                if (!brain.isActive(activity)) {
+                    brain.setActiveActivityIfPossible(activity);
+                }
+            }
         }
     }
 }

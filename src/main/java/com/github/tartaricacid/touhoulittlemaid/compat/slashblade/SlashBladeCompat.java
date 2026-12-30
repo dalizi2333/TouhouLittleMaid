@@ -11,7 +11,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 
 public class SlashBladeCompat {
-    private static final String SLASH_BLADE = "slashblade";
+    private static final String SLASH_BLADE = "slashblade_aic";
 
     public static boolean isSlashBladeLoaded() {
         return ModList.get().isLoaded(SLASH_BLADE);

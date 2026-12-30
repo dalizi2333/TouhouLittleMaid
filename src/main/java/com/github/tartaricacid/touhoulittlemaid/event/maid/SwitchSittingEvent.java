@@ -1,9 +1,9 @@
 package com.github.tartaricacid.touhoulittlemaid.event.maid;
 
-
 import com.github.tartaricacid.touhoulittlemaid.api.event.InteractMaidEvent;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.init.InitItems;
+
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.ai.behavior.BehaviorUtils;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
@@ -28,12 +28,12 @@ public final class SwitchSittingEvent {
                 maid.getBrain().eraseMemory(MemoryModuleType.ATTACK_TARGET);
                 maid.setTarget(null);
             }
-            if (maid.hasRestriction() && maid.canBrainMoving()) {
-                maid.getSchedulePos().restrictTo(maid);
-                BehaviorUtils.setWalkAndLookTargetMemories(maid, maid.getRestrictCenter(), 0.7f, 3);
+            if (maid.hasHome() && maid.canBrainMoving()) {
+                maid.getSchedulePos().setHomeTo(maid);
+                BehaviorUtils.setWalkAndLookTargetMemories(maid, maid.getHomePosition(), 0.7f, 3);
             }
             maid.playSound(SoundEvents.ITEM_PICKUP, 0.2F,
-                    ((world.random.nextFloat() - world.random.nextFloat()) * 0.7F + 1.0F) * 2.0F);
+                    ((world.getRandom().nextFloat() - world.getRandom().nextFloat()) * 0.7F + 1.0F) * 2.0F);
             event.setCanceled(true);
         }
     }

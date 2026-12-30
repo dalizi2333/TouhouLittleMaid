@@ -1,35 +1,41 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.item;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.init.InitEntities;
+import com.github.tartaricacid.touhoulittlemaid.util.MaidTagIO;
 import com.github.tartaricacid.touhoulittlemaid.world.data.MaidWorldData;
-import net.minecraft.Util;
+
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Util;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.items.ItemStackHandler;
 
-import javax.annotation.Nullable;
-import java.util.Arrays;
 import java.util.UUID;
+import javax.annotation.Nullable;
 
 import static com.github.tartaricacid.touhoulittlemaid.util.ItemsUtil.canItemInsert;
 
 public class EntityTombstone extends Entity {
     public static final EntityType<EntityTombstone> TYPE = EntityType.Builder.<EntityTombstone>of(EntityTombstone::new, MobCategory.MISC)
-            .sized(0.8f, 1.2f).clientTrackingRange(10).build("tombstone");
+            .sized(0.8f, 1.2f).clientTrackingRange(10).build(InitEntities.key("tombstone"));
     private static final String OWNER_ID_TAG = "OwnerId";
     private static final String TOMBSTONE_ITEMS_TAG = "TombstoneItems";
     private static final String MAID_NAME_TAG = "MaidName";
@@ -53,7 +59,7 @@ public class EntityTombstone extends Entity {
     }
 
     @Override
-    public InteractionResult interact(Player player, InteractionHand hand) {
+    public InteractionResult interact(Player player, InteractionHand hand, Vec3 location) {
         ItemStack itemInHand = player.getItemInHand(hand);
         Ingredient ntrItem = EntityMaid.getNtrItem();
 
@@ -73,7 +79,7 @@ public class EntityTombstone extends Entity {
                         continue;
                     }
                     // 一旦发现有物品不能插入，立即中断检查
-                    if (!player.level.isClientSide) {
+                    if (!player.level.isClientSide()) {
                         player.sendSystemMessage(Component.translatable("message.touhou_little_maid.tombstone.player_inventory_full.1"));
                         player.sendSystemMessage(Component.translatable("message.touhou_little_maid.tombstone.player_inventory_full.2"));
                     }
@@ -92,17 +98,17 @@ public class EntityTombstone extends Entity {
 
             // 所有物品处理完毕后，再销毁实体
             this.discard();
-            return InteractionResult.sidedSuccess(level.isClientSide);
+            return InteractionResult.SUCCESS;
         }
 
         // 其他逻辑...
-        if (!player.level.isClientSide) {
-            ItemStack stack = Arrays.stream(ntrItem.getItems()).findFirst().orElse(ItemStack.EMPTY);
+        if (!player.level.isClientSide()) {
+            ItemStack stack = ntrItem.items().findFirst().map(item -> item.value().getDefaultInstance()).orElse(ItemStack.EMPTY);
             Component displayName = stack.getDisplayName();
             player.sendSystemMessage(Component.translatable("message.touhou_little_maid.tombstone.not_yours.1"));
             player.sendSystemMessage(Component.translatable("message.touhou_little_maid.tombstone.not_yours.2").append(displayName));
         }
-        return super.interact(player, hand);
+        return super.interact(player, hand, location);
     }
 
     @Override
@@ -111,29 +117,32 @@ public class EntityTombstone extends Entity {
     }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag tag) {
+    protected void readAdditionalSaveData(ValueInput input) {
+        CompoundTag tag = MaidTagIO.fields(input);
         if (tag.contains(OWNER_ID_TAG)) {
-            this.ownerId = tag.getUUID(OWNER_ID_TAG);
+            this.ownerId = tag.read(OWNER_ID_TAG, UUIDUtil.CODEC).orElseThrow();
         }
         if (tag.contains(TOMBSTONE_ITEMS_TAG)) {
-            items.deserializeNBT(this.registryAccess(), tag.getCompound(TOMBSTONE_ITEMS_TAG));
+            items.deserialize(MaidTagIO.input(this.registryAccess(), tag.getCompoundOrEmpty(TOMBSTONE_ITEMS_TAG)));
         }
         if (tag.contains(MAID_NAME_TAG)) {
-            String nameJson = tag.getString(MAID_NAME_TAG);
-            setMaidName(Component.Serializer.fromJson(nameJson, this.registryAccess()));
+            String nameJson = tag.getStringOr(MAID_NAME_TAG, "");
+            setMaidName(MaidTagIO.fromJson(nameJson, this.registryAccess()));
         }
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag tag) {
-        tag.putUUID(OWNER_ID_TAG, this.ownerId);
-        tag.put(TOMBSTONE_ITEMS_TAG, this.items.serializeNBT(this.registryAccess()));
-        tag.putString(MAID_NAME_TAG, Component.Serializer.toJson(this.getMaidName(), this.registryAccess()));
+    protected void addAdditionalSaveData(ValueOutput output) {
+        CompoundTag tag = new CompoundTag();
+        tag.store(OWNER_ID_TAG, UUIDUtil.CODEC, this.ownerId);
+        tag.put(TOMBSTONE_ITEMS_TAG, MaidTagIO.save(this.registryAccess(), this.items::serialize));
+        tag.putString(MAID_NAME_TAG, MaidTagIO.toJson(this.getMaidName(), this.registryAccess()));
+        output.store(tag);
     }
 
     @Override
     public void tick() {
-        if (!this.level.isClientSide) {
+        if (!this.level.isClientSide()) {
             this.checkBelowWorld();
         }
     }
@@ -144,7 +153,7 @@ public class EntityTombstone extends Entity {
     }
 
     @Override
-    public boolean hurt(DamageSource pSource, float pAmount) {
+    public boolean hurtServer(ServerLevel serverLevel, DamageSource pSource, float pAmount) {
         return false;
     }
 

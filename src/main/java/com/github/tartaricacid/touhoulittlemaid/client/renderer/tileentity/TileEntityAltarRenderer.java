@@ -5,22 +5,18 @@ import com.github.tartaricacid.touhoulittlemaid.client.model.bedrock.SimpleBedro
 import com.github.tartaricacid.touhoulittlemaid.client.resource.BedrockModelLoader;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityAltar;
 import com.github.tartaricacid.touhoulittlemaid.util.RenderHelper;
+
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 
-public class TileEntityAltarRenderer implements BlockEntityRenderer<TileEntityAltar> {
-    private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/block/altar.png");
+public class TileEntityAltarRenderer implements MaidBlockRenderer<TileEntityAltar> {
+    private static final Identifier TEXTURE = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/block/altar.png");
     private final SimpleBedrockModel<? extends Entity> model;
 
     public TileEntityAltarRenderer(BlockEntityRendererProvider.Context render) {
@@ -28,13 +24,12 @@ public class TileEntityAltarRenderer implements BlockEntityRenderer<TileEntityAl
     }
 
     @Override
-    public void render(TileEntityAltar te, float partialTicks, PoseStack poseStack, MultiBufferSource bufferIn, int combinedLightIn, int combinedOverlayIn) {
+    public void extract(TileEntityAltar te, float partialTicks, PoseStack poseStack, Scene bufferIn, int combinedLightIn, int combinedOverlayIn) {
         if (te.isRender()) {
             poseStack.pushPose();
             this.setTranslateAndPose(te, poseStack);
             poseStack.mulPose(Axis.ZN.rotationDegrees(180));
-            VertexConsumer buffer = bufferIn.getBuffer(RenderType.entityTranslucent(TEXTURE));
-            model.renderToBuffer(poseStack, buffer, combinedLightIn, combinedOverlayIn);
+            bufferIn.model(model, poseStack, TEXTURE, true);
             poseStack.popPose();
         }
 
@@ -44,13 +39,13 @@ public class TileEntityAltarRenderer implements BlockEntityRenderer<TileEntityAl
             double time = (System.currentTimeMillis() + te.getBlockPos().asLong()) % 3600;
             poseStack.translate(0.5, 1.25 + Math.sin(time / 1800 * Math.PI) * 0.1, 0.5);
             poseStack.mulPose(Axis.YP.rotationDegrees((float) time / 10));
-            Minecraft.getInstance().getItemRenderer().renderStatic(stack, ItemDisplayContext.GROUND, combinedLightIn, combinedOverlayIn, poseStack, bufferIn, te.getLevel(), 0);
+            bufferIn.item(stack, ItemDisplayContext.GROUND, poseStack);
             poseStack.popPose();
         }
     }
 
     @Override
-    public boolean shouldRenderOffScreen(TileEntityAltar te) {
+    public boolean shouldRenderOffScreen() {
         return true;
     }
 

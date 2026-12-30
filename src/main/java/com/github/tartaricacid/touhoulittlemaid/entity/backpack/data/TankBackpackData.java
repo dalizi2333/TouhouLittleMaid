@@ -3,10 +3,11 @@ package com.github.tartaricacid.touhoulittlemaid.entity.backpack.data;
 import com.github.tartaricacid.touhoulittlemaid.api.backpack.IBackpackData;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.util.MaidFluidUtil;
+import com.github.tartaricacid.touhoulittlemaid.util.MaidTagIO;
+
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.ItemStack;
@@ -50,7 +51,7 @@ public class TankBackpackData extends SimpleContainer implements IBackpackData {
 
     @Override
     public void setItem(int index, ItemStack stack) {
-        if (!this.maid.level.isClientSide) {
+        if (!this.maid.level.isClientSide()) {
             CombinedInvWrapper availableInv = this.maid.getAvailableInv(false);
             if (index == INPUT_INDEX) {
                 MaidFluidUtil.bucketToTank(stack, tank, availableInv);
@@ -59,7 +60,7 @@ public class TankBackpackData extends SimpleContainer implements IBackpackData {
                 MaidFluidUtil.tankToBucket(stack, tank, availableInv);
             }
             this.tankFluidCount = tank.getFluidAmount();
-            ResourceLocation key = BuiltInRegistries.FLUID.getKey(tank.getFluid().getFluid());
+            Identifier key = BuiltInRegistries.FLUID.getKey(tank.getFluid().getFluid());
             maid.setBackpackFluid(key.toString());
         }
         super.setItem(index, stack);
@@ -77,14 +78,14 @@ public class TankBackpackData extends SimpleContainer implements IBackpackData {
 
     @Override
     public void load(CompoundTag tag, EntityMaid maid) {
-        this.loadTank(tag.getCompound("Tanks"), maid);
-        this.fromTag(tag.getList("Items", Tag.TAG_COMPOUND), this.maid.registryAccess());
+        this.loadTank(tag.getCompoundOrEmpty("Tanks"), maid);
+        MaidTagIO.loadInventory(maid.registryAccess(), tag, this);
     }
 
     @Override
     public void save(CompoundTag tag, EntityMaid maid) {
-        tag.put("Tanks", tank.writeToNBT(maid.registryAccess(), new CompoundTag()));
-        tag.put("Items", this.createTag(maid.registryAccess()));
+        tag.put("Tanks", MaidTagIO.save(maid.registryAccess(), tank::serialize));
+        MaidTagIO.saveInventory(maid.registryAccess(), tag, this);
     }
 
     @Override
@@ -96,9 +97,9 @@ public class TankBackpackData extends SimpleContainer implements IBackpackData {
     }
 
     public void loadTank(CompoundTag nbt, EntityMaid maid) {
-        tank.readFromNBT(this.maid.registryAccess(), nbt);
+        tank.deserialize(MaidTagIO.input(maid.registryAccess(), nbt));
         this.tankFluidCount = tank.getFluidAmount();
-        ResourceLocation key = BuiltInRegistries.FLUID.getKey(tank.getFluid().getFluid());
+        Identifier key = BuiltInRegistries.FLUID.getKey(tank.getFluid().getFluid());
         maid.setBackpackFluid(key.toString());
     }
 }

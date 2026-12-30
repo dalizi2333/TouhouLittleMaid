@@ -6,16 +6,20 @@ import com.github.tartaricacid.touhoulittlemaid.entity.ai.goal.FairyAttackGoal;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.goal.FairyNearestAttackableTargetGoal;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.DanmakuShoot;
+import com.github.tartaricacid.touhoulittlemaid.init.InitEntities;
 import com.github.tartaricacid.touhoulittlemaid.init.InitPoi;
 import com.github.tartaricacid.touhoulittlemaid.init.InitSounds;
+import com.github.tartaricacid.touhoulittlemaid.util.MaidTagIO;
+
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.ByteTag;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.IntTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.RandomSource;
@@ -23,6 +27,8 @@ import net.minecraft.world.Difficulty;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -39,6 +45,8 @@ import net.minecraft.world.entity.monster.RangedAttackMob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
 import javax.annotation.Nullable;
 
@@ -46,9 +54,9 @@ import static net.minecraft.world.entity.ai.attributes.AttributeModifier.Operati
 
 public class EntityFairy extends Monster implements RangedAttackMob, FlyingAnimal, IHasPowerPoint {
     public static final EntityType<EntityFairy> TYPE = EntityType.Builder.<EntityFairy>of(EntityFairy::new, MobCategory.MONSTER)
-            .sized(0.6f, 1.5f).clientTrackingRange(10).build("fairy");
+            .sized(0.6f, 1.5f).clientTrackingRange(10).build(InitEntities.key("fairy"));
 
-    private static final ResourceLocation SPEED_MODIFIER_BABY_ID = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "baby");
+    private static final Identifier SPEED_MODIFIER_BABY_ID = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "baby");
     private static final AttributeModifier SPEED_MODIFIER_BABY = new AttributeModifier(SPEED_MODIFIER_BABY_ID, 0.2, ADD_MULTIPLIED_BASE);
     private static final EntityDimensions BABY_DIMENSIONS = TYPE.getDimensions().scale(0.75F).withEyeHeight(1);
 
@@ -79,7 +87,7 @@ public class EntityFairy extends Monster implements RangedAttackMob, FlyingAnima
                 .add(Attributes.FLYING_SPEED, 0.4);
     }
 
-    public static boolean checkFairySpawnRules(EntityType<EntityFairy> entityType, ServerLevelAccessor levelAccessor, MobSpawnType spawnType, BlockPos pos, RandomSource randomSource) {
+    public static boolean checkFairySpawnRules(EntityType<EntityFairy> entityType, ServerLevelAccessor levelAccessor, EntitySpawnReason spawnType, BlockPos pos, RandomSource randomSource) {
         if (Monster.checkMonsterSpawnRules(entityType, levelAccessor, spawnType, pos, randomSource) && levelAccessor instanceof ServerLevel level) {
             int scarecrowRange = MiscConfig.SCARECROW_RANGE.get();
             long findCount = level.getPoiManager().getInSquare(type -> type.value().equals(InitPoi.SCARECROW.get()), pos, scarecrowRange, PoiManager.Occupancy.ANY).count();
@@ -132,7 +140,7 @@ public class EntityFairy extends Monster implements RangedAttackMob, FlyingAnima
     }
 
     @Override
-    public boolean causeFallDamage(float distance, float damageMultiplier, DamageSource source) {
+    public boolean causeFallDamage(double distance, float damageMultiplier, DamageSource source) {
         return false;
     }
 
@@ -165,13 +173,13 @@ public class EntityFairy extends Monster implements RangedAttackMob, FlyingAnima
         FlyingPathNavigation navigator = new FlyingPathNavigation(this, worldIn);
         navigator.setCanOpenDoors(false);
         navigator.setCanFloat(true);
-        navigator.setCanPassDoors(true);
+        navigator.getNodeEvaluator().setCanPassDoors(true);
         return navigator;
     }
 
     @Nullable
     @Override
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor worldIn, DifficultyInstance difficultyIn, MobSpawnType reason,
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor worldIn, DifficultyInstance difficultyIn, EntitySpawnReason reason,
                                         @Nullable SpawnGroupData spawnDataIn) {
         this.setFairyTypeOrdinal(random.nextInt(FairyType.values().length));
         // 有 5% 概率生成 Rick-rolling 彩蛋
@@ -187,20 +195,23 @@ public class EntityFairy extends Monster implements RangedAttackMob, FlyingAnima
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
+    public void addAdditionalSaveData(ValueOutput output) {
+        CompoundTag compound = new CompoundTag();
+        super.addAdditionalSaveData(output);
         compound.putInt(FAIRY_TYPE_TAG_NAME, getFairyTypeOrdinal());
         compound.putBoolean(BABY_TAG_NAME, this.isBaby());
+        output.store(compound);
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
-        if (compound.contains(FAIRY_TYPE_TAG_NAME, Tag.TAG_INT)) {
-            setFairyTypeOrdinal(compound.getInt(FAIRY_TYPE_TAG_NAME));
+    public void readAdditionalSaveData(ValueInput input) {
+        CompoundTag compound = MaidTagIO.fields(input);
+        super.readAdditionalSaveData(input);
+        if ((compound.get(FAIRY_TYPE_TAG_NAME) instanceof IntTag)) {
+            setFairyTypeOrdinal(compound.getIntOr(FAIRY_TYPE_TAG_NAME, 0));
         }
-        if (compound.contains(BABY_TAG_NAME, Tag.TAG_BYTE)) {
-            this.setBaby(compound.getBoolean(BABY_TAG_NAME));
+        if ((compound.get(BABY_TAG_NAME) instanceof ByteTag)) {
+            this.setBaby(compound.getBooleanOr(BABY_TAG_NAME, false));
         }
     }
 
@@ -226,7 +237,7 @@ public class EntityFairy extends Monster implements RangedAttackMob, FlyingAnima
     public void setBaby(boolean isBaby) {
         this.getEntityData().set(DATA_BABY_ID, isBaby);
 
-        if (!this.level.isClientSide) {
+        if (!this.level.isClientSide()) {
             AttributeInstance attribute = this.getAttribute(Attributes.FLYING_SPEED);
             if (attribute == null) {
                 return;
@@ -257,5 +268,14 @@ public class EntityFairy extends Monster implements RangedAttackMob, FlyingAnima
     @Override
     protected SoundEvent getDeathSound() {
         return InitSounds.FAIRY_DEATH.get();
+    }
+
+    @Override
+    protected void onOffspringSpawnedFromEgg(Player spawner, Mob offspring) {
+        super.onOffspringSpawnedFromEgg(spawner, offspring);
+        if (offspring instanceof EntityFairy fairy && level() instanceof ServerLevel level) {
+            fairy.finalizeSpawn(level, level.getCurrentDifficultyAt(fairy.blockPosition()), EntitySpawnReason.SPAWN_ITEM_USE, null);
+            fairy.setBaby(true);
+        }
     }
 }

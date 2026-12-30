@@ -6,34 +6,46 @@ import com.github.tartaricacid.touhoulittlemaid.init.InitDataComponent;
 import com.github.tartaricacid.touhoulittlemaid.init.InitEntities;
 import com.github.tartaricacid.touhoulittlemaid.init.InitRecipes;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemFilm;
+import com.github.tartaricacid.touhoulittlemaid.util.MaidTagIO;
+
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.NonNullList;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.crafting.*;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.crafting.PlacementInfo;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeBookCategory;
+import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
 
-import javax.annotation.Nullable;
 import java.util.List;
 import java.util.Objects;
+import javax.annotation.Nullable;
 
-public class AltarRecipe extends ShapelessRecipe {
+public class AltarRecipe implements Recipe<CraftingInput> {
+    private final List<Ingredient> ingredients;
+    private final ShapelessRecipe shapeless;
     private final String group;
     private final CraftingBookCategory category;
     private final float power;
-    private final ItemStack result;
-    private final ResourceLocation entityType;
+    private final ItemStackTemplate result;
+    private final Identifier entityType;
     private final String langKey;
 
-    public AltarRecipe(String group, CraftingBookCategory category, NonNullList<Ingredient> ingredients, float power, ItemStack result, ResourceLocation entityType, String langKey) {
-        super(group, category, result, ingredients);
+    public AltarRecipe(String group, CraftingBookCategory category, List<Ingredient> ingredients, float power, ItemStackTemplate result, Identifier entityType, String langKey) {
+        this.ingredients = List.copyOf(ingredients);
+        this.shapeless = new ShapelessRecipe(new CommonInfo(false), new CraftingRecipe.CraftingBookInfo(category, group),
+                result, this.ingredients);
         this.group = group;
         this.category = category;
         this.power = power;
@@ -42,7 +54,7 @@ public class AltarRecipe extends ShapelessRecipe {
         this.langKey = langKey;
     }
 
-    public ResourceLocation getId() {
+    public Identifier getId() {
         return InitRecipes.ALTAR_CRAFTING.getId();
     }
 
@@ -56,7 +68,7 @@ public class AltarRecipe extends ShapelessRecipe {
     }
 
     public void spawnOutputEntity(ServerLevel world, BlockPos pos, @Nullable List<ItemStack> list) {
-        EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.get(entityType);
+        EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getValue(entityType);
 
         if (type == EntityType.ITEM) {
             this.spawnItem(world, pos);
@@ -74,7 +86,7 @@ public class AltarRecipe extends ShapelessRecipe {
         }
 
         // 生成类型为 EVENT 也许更合适
-        type.spawn(world, pos, MobSpawnType.EVENT);
+        type.spawn(world, pos, EntitySpawnReason.EVENT);
     }
 
     private void rebornMaid(ServerLevel world, BlockPos pos, @Nullable List<ItemStack> list) {
@@ -86,9 +98,9 @@ public class AltarRecipe extends ShapelessRecipe {
         CustomData compoundData = itemFilm.get(InitDataComponent.MAID_INFO);
         if (compoundData != null) {
             CompoundTag maidCompound = compoundData.copyTag();
-            maid.readAdditionalSaveData(maidCompound);
+            maid.readAdditionalSaveData(MaidTagIO.input(maid.registryAccess(), maidCompound));
         } else {
-            maid.finalizeSpawn(world, world.getCurrentDifficultyAt(pos), MobSpawnType.SPAWN_EGG, null);
+            maid.finalizeSpawn(world, world.getCurrentDifficultyAt(pos), EntitySpawnReason.SPAWN_ITEM_USE, null);
         }
         maid.setPos(pos.getX(), pos.getY(), pos.getZ());
         world.addFreshEntity(maid);
@@ -100,24 +112,24 @@ public class AltarRecipe extends ShapelessRecipe {
 
         EntityMaid maid = new EntityMaid(world);
         maid.setPos(pos.getX(), pos.getY(), pos.getZ());
-        maid.finalizeSpawn(world, world.getCurrentDifficultyAt(pos), MobSpawnType.SPAWN_EGG, null);
-        maid.startRiding(box, true);
+        maid.finalizeSpawn(world, world.getCurrentDifficultyAt(pos), EntitySpawnReason.SPAWN_ITEM_USE, null);
+        maid.startRiding(box, true, true);
 
         world.tryAddFreshEntityWithPassengers(box);
     }
 
     private void spawnItem(ServerLevel world, BlockPos pos) {
-        ItemEntity itemEntity = new ItemEntity(world, pos.getX(), pos.getY(), pos.getZ(), this.result.copy());
+        ItemEntity itemEntity = new ItemEntity(world, pos.getX(), pos.getY(), pos.getZ(), this.result.create());
         world.addFreshEntity(itemEntity);
     }
 
     @Override
-    public @NotNull RecipeType<?> getType() {
+    public @NotNull RecipeType<AltarRecipe> getType() {
         return InitRecipes.ALTAR_CRAFTING.get();
     }
 
     @Override
-    public RecipeSerializer<?> getSerializer() {
+    public RecipeSerializer<AltarRecipe> getSerializer() {
         return InitRecipes.ALTAR_RECIPE_SERIALIZER.get();
     }
 
@@ -126,6 +138,39 @@ public class AltarRecipe extends ShapelessRecipe {
     }
 
     @Override
+    public boolean matches(CraftingInput input, Level level) {
+        return shapeless.matches(input, level);
+    }
+
+    @Override
+    public ItemStack assemble(CraftingInput input) {
+        return result.create();
+    }
+
+    @Override
+    public PlacementInfo placementInfo() {
+        return shapeless.placementInfo();
+    }
+
+    @Override
+    public RecipeBookCategory recipeBookCategory() {
+        return shapeless.recipeBookCategory();
+    }
+
+    @Override
+    public boolean showNotification() {
+        return false;
+    }
+
+    @Override
+    public String group() {
+        return group;
+    }
+
+    public List<Ingredient> getIngredients() {
+        return ingredients;
+    }
+
     public String getGroup() {
         return group;
     }
@@ -135,10 +180,14 @@ public class AltarRecipe extends ShapelessRecipe {
     }
 
     public ItemStack getResult() {
+        return result.create();
+    }
+
+    public ItemStackTemplate resultTemplate() {
         return result;
     }
 
-    public ResourceLocation getEntityType() {
+    public Identifier getEntityType() {
         return entityType;
     }
 

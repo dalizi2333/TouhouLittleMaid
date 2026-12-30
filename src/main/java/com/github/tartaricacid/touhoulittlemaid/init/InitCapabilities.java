@@ -18,6 +18,6 @@ public class InitCapabilities {
         event.registerEntity(ARMOR_ITEM, InitEntities.MAID.get(), (maid, direction) -> maid.getArmorInvWrapper());
 
         // 适配 forge 的实体 cap
-        event.registerEntity(Capabilities.ItemHandler.ENTITY, InitEntities.MAID.get(), (maid, direction) -> maid.getAllInv());
+        event.registerEntity(Capabilities.Item.ENTITY, InitEntities.MAID.get(), (maid, direction) -> MaidInventoryTransfer.wrap(maid.getAllInv()));
     }
 }

@@ -5,24 +5,19 @@ import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
-import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
 
 import java.util.concurrent.TimeUnit;
 
-@OnlyIn(Dist.CLIENT)
-@EventBusSubscriber(modid = TouhouLittleMaid.MOD_ID, value = Dist.CLIENT)
+@EventBusSubscriber(modid = TouhouLittleMaid.AIC_ID, value = Dist.CLIENT)
 public final class EntityCacheUtil {
     /**
      * 实体缓存，在客户端会大量运用实体渲染，这个缓存可以减少重复创建实体带来的性能问题
@@ -36,7 +31,6 @@ public final class EntityCacheUtil {
      * 女仆实体缓存，用于物品形态的手办，因为如果共用一个实体，会导致 GeckoLib 动画渲染错误
      */
     public static final Cache<ItemStack, EntityMaid> GARAGE_KIT_CACHE = CacheBuilder.newBuilder().expireAfterAccess(10, TimeUnit.SECONDS).build();
-    private static ResourceKey<Level> dimAt;
 
     public static void clearMaidDataResidue(EntityMaid maid, boolean clearEquipmentData) {
         maid.hurtDuration = 0;
@@ -54,13 +48,11 @@ public final class EntityCacheUtil {
     }
 
     @SubscribeEvent
-    public static void onChangeDim(EntityJoinLevelEvent event) {
-        if (event.getLevel().isClientSide && event.getEntity() == Minecraft.getInstance().player) {
-            ResourceKey<Level> dim = event.getEntity().level.dimension();
-            if (!dim.equals(dimAt)) {
-                dimAt = dim;
-                EntityCacheUtil.ENTITY_CACHE.invalidateAll();
-            }
+    public static void onUnload(LevelEvent.Unload event) {
+        if (event.getLevel().isClientSide()) {
+            ENTITY_CACHE.invalidateAll();
+            STATUE_CACHE.invalidateAll();
+            GARAGE_KIT_CACHE.invalidateAll();
         }
     }
 }

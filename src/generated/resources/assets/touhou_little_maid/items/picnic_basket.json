@@ -1,0 +1,25 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "cases": [
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "touhou_little_maid:item/picnic_basket_icon"
+        },
+        "when": [
+          "gui",
+          "fixed"
+        ]
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:special",
+      "base": "touhou_little_maid:item/picnic_basket",
+      "model": {
+        "type": "touhou_little_maid:miniature"
+      }
+    },
+    "property": "minecraft:display_context"
+  }
+}

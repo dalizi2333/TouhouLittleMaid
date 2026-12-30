@@ -12,7 +12,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-@EventBusSubscriber(modid = TouhouLittleMaid.MOD_ID)
+@EventBusSubscriber(modid = TouhouLittleMaid.AIC_ID)
 public class MaidTrackEvent {
     @SubscribeEvent
     public static void onTrackingPlayer(PlayerEvent.StartTracking event) {

@@ -1,11 +1,13 @@
 package com.github.tartaricacid.touhoulittlemaid.inventory.container.other;
 
+import net.minecraft.core.component.DataComponents;
+
 import com.github.tartaricacid.touhoulittlemaid.init.InitItems;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemPicnicBasket;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -27,7 +29,7 @@ public class PicnicBasketContainer extends AbstractContainerMenu {
             this.addSlot(new SlotItemHandler(container, i, 8 + i * 18, 18) {
                 @Override
                 public boolean mayPlace(@NotNull ItemStack stack) {
-                    return stack.getFoodProperties(null) != null;
+                    return stack.get(DataComponents.FOOD) != null;
                 }
             });
         }
@@ -42,12 +44,12 @@ public class PicnicBasketContainer extends AbstractContainerMenu {
     }
 
     @Override
-    public void clicked(int slotId, int button, ClickType clickTypeIn, Player player) {
+    public void clicked(int slotId, int button, ContainerInput clickTypeIn, Player player) {
         // 禁阻一切对当前手持物品的交互，防止刷物品 bug
-        if (slotId == 36 + player.getInventory().selected) {
+        if (slotId == 36 + player.getInventory().getSelectedSlot()) {
             return;
         }
-        if (clickTypeIn == ClickType.SWAP) {
+        if (clickTypeIn == ContainerInput.SWAP) {
             return;
         }
         super.clicked(slotId, button, clickTypeIn, player);

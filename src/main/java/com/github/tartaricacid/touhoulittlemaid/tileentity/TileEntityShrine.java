@@ -2,24 +2,30 @@ package com.github.tartaricacid.touhoulittlemaid.tileentity;
 
 import com.github.tartaricacid.touhoulittlemaid.init.InitBlocks;
 import com.github.tartaricacid.touhoulittlemaid.init.InitItems;
+import com.github.tartaricacid.touhoulittlemaid.util.MaidTagIO;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.NotNull;
 
 import javax.annotation.Nullable;
 
 public class TileEntityShrine extends BlockEntity {
-    public static final BlockEntityType<TileEntityShrine> TYPE = BlockEntityType.Builder.of(TileEntityShrine::new, InitBlocks.SHRINE.get()).build(null);
+    public static final BlockEntityType<TileEntityShrine> TYPE = new BlockEntityType<>(TileEntityShrine::new, InitBlocks.SHRINE.get());
     private static final String STORAGE_ITEM = "StorageItem";
     private final ItemStackHandler handler = new ItemStackHandler() {
         @Override
@@ -45,15 +51,15 @@ public class TileEntityShrine extends BlockEntity {
     }
 
     @Override
-    protected void saveAdditional(CompoundTag pTag, HolderLookup.Provider pRegistries) {
-        getPersistentData().put(STORAGE_ITEM, handler.serializeNBT(pRegistries));
-        super.saveAdditional(pTag, pRegistries);
+    protected void saveAdditional(ValueOutput output) {
+        getPersistentData().put(STORAGE_ITEM, MaidTagIO.save(level != null ? level.registryAccess() : RegistryAccess.EMPTY, handler::serialize));
+        super.saveAdditional(output);
     }
 
     @Override
-    public void loadAdditional(CompoundTag pTag, HolderLookup.Provider pRegistries) {
-        super.loadAdditional(pTag, pRegistries);
-        handler.deserializeNBT(pRegistries, getPersistentData().getCompound(STORAGE_ITEM));
+    public void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        handler.deserialize(MaidTagIO.input(input.lookup(), getPersistentData().getCompoundOrEmpty(STORAGE_ITEM)));
     }
 
     @Override
@@ -93,5 +99,17 @@ public class TileEntityShrine extends BlockEntity {
 
     public boolean canInsert(ItemStack stack) {
         return handler.isItemValid(0, stack);
+    }
+
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        super.preRemoveSideEffects(pos, state);
+        if (!(level instanceof ServerLevel world)) {
+            return;
+        }
+        ItemStack stack = extractStorageItem();
+        if (!stack.isEmpty()) {
+            Block.popResource(world, pos.above(), stack);
+        }
     }
 }

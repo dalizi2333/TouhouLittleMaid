@@ -2,53 +2,118 @@ package com.github.tartaricacid.touhoulittlemaid.datagen;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.init.InitItems;
-import net.minecraft.client.renderer.block.model.BlockModel;
-import net.minecraft.core.registries.BuiltInRegistries;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import net.minecraft.data.CachedOutput;
+import net.minecraft.data.DataProvider;
 import net.minecraft.data.PackOutput;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemDisplayContext;
-import net.neoforged.neoforge.client.model.generators.ItemModelBuilder;
-import net.neoforged.neoforge.client.model.generators.ItemModelProvider;
-import net.neoforged.neoforge.client.model.generators.ModelFile;
-import net.neoforged.neoforge.client.model.generators.loaders.SeparateTransformsModelBuilder;
-import net.neoforged.neoforge.common.data.ExistingFileHelper;
 
-import java.util.Objects;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 
-public class ItemModelGenerator extends ItemModelProvider {
-    public ItemModelGenerator(PackOutput output, ExistingFileHelper existingFileHelper) {
-        super(output, TouhouLittleMaid.MOD_ID, existingFileHelper);
+/** Generate client item definitions separately from baked model geometry. */
+public final class ItemModelGenerator implements DataProvider {
+    private static final Set<String> IN_HAND = Set.of("hakurei_gohei", "sanae_gohei", "extinguisher",
+            "camera", "maid_beacon", "snack_cabinet");
+    private static final Set<String> BASIC = Set.of("owner_conversion_tool", "gomoku_board_state",
+            "cchess_board_state", "wchess_board_state");
+    private static final Map<String, String> ICONS = Map.of("chair", "chair_show", "garage_kit", "change_maid_model",
+            "picnic_basket", "picnic_basket", "entity_placeholder", "entity_placeholder");
+    private static final String MODEL = TouhouLittleMaid.MOD_ID + ":item/";
+    private final Path root;
+
+    public ItemModelGenerator(PackOutput output) {
+        this.root = output.getOutputFolder(PackOutput.Target.RESOURCE_PACK).resolve(TouhouLittleMaid.MOD_ID);
     }
 
     @Override
-    protected void registerModels() {
-        addInHandModel(InitItems.HAKUREI_GOHEI.get());
-        addInHandModel(InitItems.SANAE_GOHEI.get());
-        addInHandModel(InitItems.EXTINGUISHER.get());
-        addInHandModel(InitItems.CAMERA.get());
-        addInHandModel(InitItems.MAID_BEACON.get());
-        addInHandModel(InitItems.SNACK_CABINET.get());
-
-        basicItem(InitItems.OWNER_CONVERSION_TOOL.get());
-        basicItem(InitItems.GOMOKU_BOARD_STATE.get());
-        basicItem(InitItems.CCHESS_BOARD_STATE.get());
-        basicItem(InitItems.WCHESS_BOARD_STATE.get());
+    public CompletableFuture<?> run(CachedOutput cache) {
+        List<CompletableFuture<?>> futures = new ArrayList<>();
+        for (var entry : InitItems.ITEMS.getEntries()) {
+            String name = entry.getId().getPath();
+            String base = ICONS.containsKey(name) ? name + "_icon" : name;
+            if (BASIC.contains(name) || IN_HAND.contains(name) || ICONS.containsKey(name)) {
+                JsonObject flat = new JsonObject();
+                flat.addProperty("parent", "minecraft:item/generated");
+                JsonObject textures = new JsonObject();
+                textures.addProperty("layer0", MODEL + ICONS.getOrDefault(name, name));
+                flat.add("textures", textures);
+                futures.add(DataProvider.saveStable(cache, flat, root.resolve("models/item/" + base + ".json")));
+            }
+            JsonObject definition = new JsonObject();
+            definition.add("model", switch (name) {
+                case "chair", "garage_kit" -> miniature(name);
+                case "picnic_basket" -> byContext(model(base), miniature(name));
+                case "entity_placeholder" -> altarResult(base);
+                default -> IN_HAND.contains(name) ? byContext(model(name), model(name + "_in_hand")) : model(base);
+            });
+            futures.add(DataProvider.saveStable(cache, definition, root.resolve("items/" + name + ".json")));
+        }
+        for (String name : List.of("life_point", "point_item")) {
+            JsonObject definition = new JsonObject();
+            definition.add("model", model(name));
+            futures.add(DataProvider.saveStable(cache, definition, root.resolve("items/" + name + ".json")));
+        }
+        return CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new));
     }
 
-    private void addInHandModel(Item item) {
-        String name = Objects.requireNonNull(BuiltInRegistries.ITEM.getKey(item)).getPath();
-        String inHandName = name + "_in_hand";
+    private static JsonObject model(String name) {
+        JsonObject result = new JsonObject();
+        result.addProperty("type", "minecraft:model");
+        result.addProperty("model", MODEL + name);
+        return result;
+    }
 
-        ItemModelBuilder inventory = new ItemModelBuilder(modLoc(name), this.existingFileHelper)
-                .parent(new ModelFile.UncheckedModelFile("item/generated"))
-                .texture("layer0", modLoc("item/" + name));
-        ItemModelBuilder inHand = new ItemModelBuilder(modLoc(name), this.existingFileHelper)
-                .parent(new ModelFile.UncheckedModelFile(modLoc("item/" + inHandName)));
+    private static JsonObject miniature(String name) {
+        JsonObject result = new JsonObject();
+        result.addProperty("type", "minecraft:special");
+        result.addProperty("base", MODEL + name);
+        JsonObject renderer = new JsonObject();
+        renderer.addProperty("type", TouhouLittleMaid.MOD_ID + ":miniature");
+        result.add("model", renderer);
+        return result;
+    }
 
-        getBuilder(name)
-                .guiLight(BlockModel.GuiLight.FRONT)
-                .customLoader(SeparateTransformsModelBuilder::begin).base(inHand)
-                .perspective(ItemDisplayContext.GUI, inventory)
-                .perspective(ItemDisplayContext.FIXED, inventory);
+    private static JsonObject altarResult(String fallback) {
+        JsonObject select = new JsonObject();
+        select.addProperty("type", "minecraft:select");
+        select.addProperty("property", "minecraft:component");
+        select.addProperty("component", TouhouLittleMaid.MOD_ID + ":recipe_id");
+        JsonArray cases = new JsonArray();
+        for (String name : List.of("spawn_box", "spawn_lightning_bolt", "reborn_maid")) {
+            JsonObject choice = new JsonObject();
+            choice.addProperty("when", name);
+            choice.add("model", model(name));
+            cases.add(choice);
+        }
+        select.add("cases", cases);
+        select.add("fallback", model(fallback));
+        return select;
+    }
+
+    private static JsonObject byContext(JsonObject icon, JsonObject inHand) {
+        JsonObject select = new JsonObject();
+        select.addProperty("type", "minecraft:select");
+        select.addProperty("property", "minecraft:display_context");
+        JsonObject flat = new JsonObject();
+        JsonArray when = new JsonArray();
+        when.add("gui");
+        when.add("fixed");
+        flat.add("when", when);
+        flat.add("model", icon);
+        JsonArray cases = new JsonArray();
+        cases.add(flat);
+        select.add("cases", cases);
+        select.add("fallback", inHand);
+        return select;
+    }
+
+    @Override
+    public String getName() {
+        return "Touhou Little Maid item definitions";
     }
 }

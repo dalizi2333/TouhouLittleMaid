@@ -1,7 +1,6 @@
 modLoader = "javafml"
 loaderVersion = "${loader_version_range}"
 license = "${mod_license}"
-issueTrackerURL = "https://github.com/TartaricAcid/TouhouLittleMaid/issues"
 
 [[mods]]
     modId = "${mod_id}"
@@ -15,12 +14,12 @@ issueTrackerURL = "https://github.com/TartaricAcid/TouhouLittleMaid/issues"
     description = '''${mod_description}'''
 
 [[mixins]]
-    config = "${mod_id}.mixins.json"
+    config = "touhou_little_maid.mixins.json"
 
 [[accessTransformers]]
     file = "META-INF/accesstransformer.cfg"
 
-[modproperties.touhou_little_maid]
+[modproperties.touhou_little_maid_aic]
     catalogueItemIcon = "touhou_little_maid:hakurei_gohei"
 
 [[dependencies."${mod_id}"]]
@@ -38,8 +37,36 @@ issueTrackerURL = "https://github.com/TartaricAcid/TouhouLittleMaid/issues"
     side = "BOTH"
 
 [[dependencies."${mod_id}"]]
-    modId = "kubejs"
-    type="optional"
-    versionRange = "[2101.7.2-build.309,)"
+    modId = "flywheel_aic"
+    type = "required"
+    versionRange = "[1.0.7.3,1.1)"
+    ordering = "AFTER"
+    side = "BOTH"
+
+[[dependencies."${mod_id}"]]
+    modId = "touhou_little_maid"
+    type = "incompatible"
+    versionRange = "[0,)"
     ordering = "NONE"
+    side = "BOTH"
+
+[[dependencies."${mod_id}"]]
+    modId = "ysm_aic"
+    type = "optional"
+    versionRange = "[3.0.1-gpu-dev,4)"
+    ordering = "AFTER"
+    side = "CLIENT"
+
+[[dependencies."${mod_id}"]]
+    modId = "tacz_aic"
+    type = "optional"
+    versionRange = "[1.2.0,1.3)"
+    ordering = "AFTER"
+    side = "BOTH"
+
+[[dependencies."${mod_id}"]]
+    modId = "slashblade_aic"
+    type = "optional"
+    versionRange = "[2.2.3,2.3)"
+    ordering = "AFTER"
     side = "BOTH"

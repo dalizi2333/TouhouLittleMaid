@@ -5,13 +5,11 @@ import com.github.tartaricacid.touhoulittlemaid.ai.service.SupportModelSelect;
 import com.github.tartaricacid.touhoulittlemaid.ai.service.tts.TTSApiType;
 import com.github.tartaricacid.touhoulittlemaid.ai.service.tts.TTSClient;
 import com.github.tartaricacid.touhoulittlemaid.ai.service.tts.TTSSite;
-import com.github.tartaricacid.touhoulittlemaid.client.gui.entity.maid.ai.layout.TTSGptSovitsFormLayout;
 import com.github.tartaricacid.touhoulittlemaid.client.gui.entity.maid.ai.layout.TTSMiniMaxFormLayout;
 import com.github.tartaricacid.touhoulittlemaid.client.gui.entity.maid.ai.layout.TTSSiteFormLayout;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.resources.ResourceLocation;
-import org.apache.commons.lang3.StringUtils;
+import net.minecraft.resources.Identifier;
 
 import java.util.Map;
 
@@ -19,7 +17,7 @@ public final class TTSMiniMaxSite implements TTSSite, SupportModelSelect {
     public static final String API_TYPE = TTSApiType.MINIMAX.getName();
 
     private final String id;
-    private final ResourceLocation icon;
+    private final Identifier icon;
     private final Map<String, String> headers;
     /**
      * 对应 voice_id
@@ -34,7 +32,7 @@ public final class TTSMiniMaxSite implements TTSSite, SupportModelSelect {
      */
     private String siteModel;
 
-    public TTSMiniMaxSite(String id, ResourceLocation icon, String url, boolean enabled, String secretKey,
+    public TTSMiniMaxSite(String id, Identifier icon, String url, boolean enabled, String secretKey,
                           String siteModel, Map<String, String> headers, Map<String, String> models) {
         this.id = id;
         this.icon = icon;
@@ -67,7 +65,7 @@ public final class TTSMiniMaxSite implements TTSSite, SupportModelSelect {
     }
 
     @Override
-    public ResourceLocation icon() {
+    public Identifier icon() {
         return icon;
     }
 
@@ -119,7 +117,7 @@ public final class TTSMiniMaxSite implements TTSSite, SupportModelSelect {
     public static class Serializer implements SerializableSite<TTSMiniMaxSite> {
         public static final Codec<TTSMiniMaxSite> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.STRING.fieldOf(ID).forGetter(TTSMiniMaxSite::id),
-                ResourceLocation.CODEC.fieldOf(ICON).forGetter(TTSMiniMaxSite::icon),
+                Identifier.CODEC.fieldOf(ICON).forGetter(TTSMiniMaxSite::icon),
                 Codec.STRING.fieldOf(URL).forGetter(TTSMiniMaxSite::url),
                 Codec.BOOL.fieldOf(ENABLED).forGetter(TTSMiniMaxSite::enabled),
                 Codec.STRING.fieldOf(SECRET_KEY).forGetter(TTSMiniMaxSite::secretKey),
@@ -131,7 +129,7 @@ public final class TTSMiniMaxSite implements TTSSite, SupportModelSelect {
         @Override
         public TTSMiniMaxSite defaultSite() {
             return new TTSMiniMaxSite(API_TYPE, SerializableSite.defaultIcon(API_TYPE),
-                    "https://api.minimaxi.com/v1/t2a_v2", false, StringUtils.EMPTY,
+                    "https://api.minimaxi.com/v1/t2a_v2", false, "",
                     "speech-2.8-turbo", Map.of(),
                     Map.of("Chinese (Mandarin)_Mature_Woman", "Mature (CN)",
                             "Chinese (Mandarin)_Warm_Girl", "Warm (CN)",

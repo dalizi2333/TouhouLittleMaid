@@ -4,10 +4,13 @@ import com.github.tartaricacid.touhoulittlemaid.advancements.maid.TriggerType;
 import com.github.tartaricacid.touhoulittlemaid.data.MaidNumAttachment;
 import com.github.tartaricacid.touhoulittlemaid.data.PowerAttachment;
 import com.github.tartaricacid.touhoulittlemaid.init.InitDataAttachment;
+import com.github.tartaricacid.touhoulittlemaid.init.InitEntities;
 import com.github.tartaricacid.touhoulittlemaid.init.InitTrigger;
 import com.github.tartaricacid.touhoulittlemaid.network.NetworkHandler;
 import com.github.tartaricacid.touhoulittlemaid.network.message.BeaconAbsorbPackage;
 import com.github.tartaricacid.touhoulittlemaid.network.message.SyncDataPackage;
+import com.github.tartaricacid.touhoulittlemaid.util.MaidTagIO;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -26,9 +29,9 @@ import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.entity.IEntityWithComplexSpawn;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -36,7 +39,7 @@ import static com.github.tartaricacid.touhoulittlemaid.init.InitDataAttachment.P
 
 public class EntityPowerPoint extends Entity implements IEntityWithComplexSpawn {
     public static final EntityType<EntityPowerPoint> TYPE = EntityType.Builder.<EntityPowerPoint>of(EntityPowerPoint::new, MobCategory.MISC)
-            .sized(0.5F, 0.5F).clientTrackingRange(6).updateInterval(20).build("power_point");
+            .sized(0.5F, 0.5F).clientTrackingRange(6).updateInterval(20).build(InitEntities.key("power_point"));
     private static final int MAX_AGE = 6000;
     public int tickCount;
     public int age;
@@ -92,7 +95,7 @@ public class EntityPowerPoint extends Entity implements IEntityWithComplexSpawn 
     }
 
     public static void spawnExplosionParticle(Level world, float x, float y, float z, RandomSource rand) {
-        if (!world.isClientSide) {
+        if (!world.isClientSide()) {
             return;
         }
         for (int i = 0; i < 5; ++i) {
@@ -111,7 +114,7 @@ public class EntityPowerPoint extends Entity implements IEntityWithComplexSpawn 
         float x = (float) position().x;
         float y = (float) position().y + 0.125F;
         float z = (float) position().z;
-        if (level.isClientSide) {
+        if (level.isClientSide()) {
             spawnExplosionParticle(level, x, y, z, random);
         } else {
             NetworkHandler.sendToNearby(this, new BeaconAbsorbPackage(x, y, z));
@@ -214,11 +217,11 @@ public class EntityPowerPoint extends Entity implements IEntityWithComplexSpawn 
     }
 
     @Override
-    public boolean hurt(DamageSource source, float amount) {
-        if (this.level.isClientSide || !this.isAlive()) {
+    public boolean hurtServer(ServerLevel serverLevel, DamageSource source, float amount) {
+        if (this.level.isClientSide() || !this.isAlive()) {
             return false;
         }
-        if (!this.isInvulnerableTo(source)) {
+        if (!this.isInvulnerableToBase(source)) {
             this.markHurt();
             this.health = (int) ((float) this.health - amount);
             if (this.health <= 0) {
@@ -229,22 +232,25 @@ public class EntityPowerPoint extends Entity implements IEntityWithComplexSpawn 
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag compound) {
+    public void addAdditionalSaveData(ValueOutput output) {
+        CompoundTag compound = new CompoundTag();
         compound.putShort("Health", (short) this.health);
         compound.putShort("Age", (short) this.age);
         compound.putShort("Value", (short) this.value);
+        output.store(compound);
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag compound) {
-        this.health = compound.getShort("Health");
-        this.age = compound.getShort("Age");
-        this.value = compound.getShort("Value");
+    public void readAdditionalSaveData(ValueInput input) {
+        CompoundTag compound = MaidTagIO.fields(input);
+        this.health = compound.getShortOr("Health", (short) 0);
+        this.age = compound.getShortOr("Age", (short) 0);
+        this.value = compound.getShortOr("Value", (short) 0);
     }
 
     @Override
     public void playerTouch(Player player) {
-        if (this.level.isClientSide) {
+        if (this.level.isClientSide()) {
             return;
         }
 
@@ -274,8 +280,8 @@ public class EntityPowerPoint extends Entity implements IEntityWithComplexSpawn 
     }
 
     public void take(Entity player, int quantity) {
-        if (this.isAlive() && !this.level.isClientSide) {
-            ((ServerLevel) this.level).getChunkSource().broadcast(this, new ClientboundTakeItemEntityPacket(this.getId(), player.getId(), quantity));
+        if (this.isAlive() && !this.level.isClientSide()) {
+            ((ServerLevel) this.level).getChunkSource().sendToTrackingPlayers(this, new ClientboundTakeItemEntityPacket(this.getId(), player.getId(), quantity));
         }
     }
 
@@ -283,7 +289,6 @@ public class EntityPowerPoint extends Entity implements IEntityWithComplexSpawn 
         return this.value;
     }
 
-    @OnlyIn(Dist.CLIENT)
     public int getIcon() {
         if (this.value >= 485) {
             return 10;

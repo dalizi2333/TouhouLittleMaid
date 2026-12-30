@@ -1,8 +1,10 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.ai.goal;
 
+import net.minecraft.server.level.ServerLevel;
+
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.targeting.TargetingConditions;
 import net.minecraft.world.item.ItemStack;
@@ -13,7 +15,7 @@ import java.util.function.Predicate;
 
 public class MaidTemptGoal extends Goal {
     private static final TargetingConditions TEMP_TARGETING = TargetingConditions.forNonCombat().range(10).ignoreLineOfSight();
-    protected final PathfinderMob mob;
+    protected final Mob mob;
     private final TargetingConditions targetingConditions;
     private final double speedModifier;
     private final Predicate<ItemStack> items;
@@ -26,13 +28,13 @@ public class MaidTemptGoal extends Goal {
     private int calmDown;
     private boolean isRunning;
 
-    public MaidTemptGoal(PathfinderMob mob, double speedModifier, Predicate<ItemStack> items, boolean canScare) {
+    public MaidTemptGoal(Mob mob, double speedModifier, Predicate<ItemStack> items, boolean canScare) {
         this.mob = mob;
         this.speedModifier = speedModifier;
         this.items = items;
         this.canScare = canScare;
         this.setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
-        this.targetingConditions = TEMP_TARGETING.copy().selector(this::shouldFollow);
+        this.targetingConditions = TEMP_TARGETING.copy().selector((target, level) -> shouldFollow(target));
     }
 
     @Override
@@ -41,7 +43,10 @@ public class MaidTemptGoal extends Goal {
             --this.calmDown;
             return false;
         } else {
-            this.maid = this.mob.level().getNearestEntity(EntityMaid.class, this.targetingConditions, this.mob, this.mob.getX(), this.mob.getY(), this.mob.getZ(), this.mob.getBoundingBox().inflate(10));
+            if (!(this.mob.level() instanceof ServerLevel level)) {
+                return false;
+            }
+            this.maid = level.getNearestEntity(EntityMaid.class, this.targetingConditions, this.mob, this.mob.getX(), this.mob.getY(), this.mob.getZ(), this.mob.getBoundingBox().inflate(10));
             return this.maid != null;
         }
     }

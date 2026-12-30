@@ -6,11 +6,12 @@ import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.task.MaidFeedOwn
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.init.InitSounds;
 import com.github.tartaricacid.touhoulittlemaid.util.SoundUtil;
+
 import com.google.common.collect.Lists;
 import com.mojang.datafixers.util.Pair;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -20,17 +21,16 @@ import net.minecraft.world.food.FoodData;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.UseAnim;
-import net.neoforged.neoforge.common.EffectCures;
+import net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect;
 
-import javax.annotation.Nullable;
 import java.util.List;
+import javax.annotation.Nullable;
 
 public class TaskFeedOwner implements IFeedTask {
-    public static final ResourceLocation UID = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "feed");
+    public static final Identifier UID = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "feed");
 
     @Override
-    public ResourceLocation getUid() {
+    public Identifier getUid() {
         return UID;
     }
 
@@ -43,20 +43,18 @@ public class TaskFeedOwner implements IFeedTask {
     public boolean isFood(ItemStack stack, Player owner) {
         if (stack.getItem() == Items.MILK_BUCKET) {
             for (MobEffectInstance effect : owner.getActiveEffects()) {
-                if (isHarmfulEffect(effect) && effect.getDuration() > 60 && effect.getCures().contains(EffectCures.MILK)) {
+                if (isHarmfulEffect(effect) && effect.getDuration() > 60) {
                     return true;
                 }
             }
             return false;
         }
-        if (stack.getItem().getFoodProperties(stack, owner) != null) {
-            FoodProperties food = stack.getItem().getFoodProperties(stack, owner);
-            if (food != null) {
-                return food.effects().isEmpty() ||
-                       food.effects().stream().noneMatch(effect -> isHarmfulEffect(effect.effect()));
-            }
-        }
-        return false;
+        var consumable = stack.get(DataComponents.CONSUMABLE);
+        return stack.has(DataComponents.FOOD) && consumable != null && consumable.onConsumeEffects().stream()
+                .filter(ApplyStatusEffectsConsumeEffect.class::isInstance)
+                .map(ApplyStatusEffectsConsumeEffect.class::cast)
+                .flatMap(effect -> effect.effects().stream())
+                .noneMatch(this::isHarmfulEffect);
     }
 
     @Override
@@ -78,12 +76,12 @@ public class TaskFeedOwner implements IFeedTask {
             }
         }
 
-        if (stack.getItem().getFoodProperties(stack, owner) != null) {
+        if (stack.get(DataComponents.FOOD) != null) {
             FoodData foodData = owner.getFoodData();
             if (!foodData.needsFood()) {
                 return Priority.LOWEST;
             }
-            FoodProperties food = stack.getItem().getFoodProperties(stack, owner);
+            FoodProperties food = stack.get(DataComponents.FOOD);
             int heal = 0;
             if (food != null) {
                 heal = food.nutrition();
@@ -101,11 +99,7 @@ public class TaskFeedOwner implements IFeedTask {
 
     @Override
     public ItemStack feed(ItemStack stack, Player owner) {
-        if (stack.getUseAnimation() == UseAnim.DRINK) {
-            owner.level.playSound(null, owner, stack.getDrinkingSound(), SoundSource.NEUTRAL,
-                    0.5f, owner.level.getRandom().nextFloat() * 0.1f + 0.9f);
-        }
-        return stack.getItem().finishUsingItem(stack, owner.level, owner);
+        return stack.finishUsingItem(owner.level(), owner);
     }
 
     @Nullable

@@ -30,10 +30,10 @@ public final class IconCache {
         // 将背景颜色转换为透明像素
         for (int cx = 0; cx < image.getWidth(); cx++) {
             for (int cy = 0; cy < image.getHeight(); cy++) {
-                int color = image.getPixelRGBA(cx, cy);
+                int color = image.getPixel(cx, cy);
                 // 如果颜色等于背景色，那么直接设置为透明像素
                 if (color == backgroundColor) {
-                    image.setPixelRGBA(cx, cy, 0x00_00_00_00);
+                    image.setPixel(cx, cy, 0x00_00_00_00);
                 }
             }
         }

@@ -1,28 +1,29 @@
 package com.github.tartaricacid.touhoulittlemaid.debug.target;
 
-import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.network.message.MaidTracePackage;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.util.VisibleForDebug;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.minecraft.gizmos.GizmoStyle;
+import net.minecraft.gizmos.Gizmos;
+import net.minecraft.world.phys.Vec3;
 
-@VisibleForDebug
-@EventBusSubscriber(bus = EventBusSubscriber.Bus.GAME, modid = TouhouLittleMaid.MOD_ID, value = Dist.CLIENT)
 public class DebugClientRenderEvent {
-    @SubscribeEvent
-    public static void onRender(RenderLevelStageEvent event) {
-        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES && TouhouLittleMaid.DEBUG) {
-            MultiBufferSource.BufferSource bufferSource = event.getLevelRenderer().renderBuffers.bufferSource();
-            Minecraft.getInstance().debugRenderer.pathfindingRenderer.render(event.getPoseStack(),
-                    bufferSource,
-                    event.getCamera().getPosition().x,
-                    event.getCamera().getPosition().y,
-                    event.getCamera().getPosition().z);
-            bufferSource.endBatch();
+    public static void accept(MaidTracePackage trace) {
+        var mc = Minecraft.getInstance();
+        if (mc.level == null || mc.level.getEntity(trace.entity()) == null) return;
+        try (var ignored = mc.levelRenderer.collectPerFrameGizmos()) {
+            Vec3 previous = null;
+            for (var node : trace.path()) {
+                Vec3 next = Vec3.atBottomCenterOf(node).add(0, 0.15, 0);
+                if (previous != null) {
+                    Gizmos.line(previous, next, 0xFFFFBE34, 2).persistForMillis(250);
+                }
+                previous = next;
+            }
+            for (DebugTarget target : trace.targets()) {
+                int ttl = Math.clamp(target.lifeTime(), 1, 5000);
+                Gizmos.cuboid(target.pos(), GizmoStyle.fill(target.color())).persistForMillis(ttl);
+                Gizmos.billboardTextOverBlock(target.text(), target.pos(), 0, -1, 0.32f).persistForMillis(ttl);
+            }
         }
     }
 }

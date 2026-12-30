@@ -1,10 +1,10 @@
 package com.github.tartaricacid.touhoulittlemaid.client.renderer.texture;
 
+import net.minecraft.client.renderer.texture.TextureContents;
+
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.platform.TextureUtil;
-import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
 
 import java.io.IOException;
@@ -15,12 +15,13 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 public class ZipPackTexture extends SizeTexture {
-    private final ResourceLocation texturePath;
+    private final Identifier texturePath;
     private final Path zipFilePath;
     private int width = 16;
     private int height = 16;
 
-    public ZipPackTexture(String zipFilePath, ResourceLocation texturePath) {
+    public ZipPackTexture(String zipFilePath, Identifier texturePath) {
+        super(texturePath);
         this.zipFilePath = Paths.get(zipFilePath);
         this.texturePath = texturePath;
     }
@@ -37,32 +38,23 @@ public class ZipPackTexture extends SizeTexture {
     }
 
     @Override
-    public void load(ResourceManager manager) {
-        if (!RenderSystem.isOnRenderThreadOrInit()) {
-            RenderSystem.recordRenderCall(this::doLoad);
-        } else {
-            this.doLoad();
+    public TextureContents loadContents(ResourceManager manager) throws IOException {
+        try (ZipFile zipFile = new ZipFile(zipFilePath.toFile())) {
+            ZipEntry entry = zipFile.getEntry("assets/" + texturePath.getNamespace() + "/" + texturePath.getPath());
+            if (entry == null) {
+                throw new IOException("Missing model texture " + texturePath);
+            }
+            try (InputStream input = zipFile.getInputStream(entry)) {
+                return decode(input);
+            }
         }
     }
 
-    private void doLoad() {
-        try (ZipFile zipFile = new ZipFile(zipFilePath.toFile())) {
-            ZipEntry entry = zipFile.getEntry(String.format("assets/%s/%s", texturePath.getNamespace(), texturePath.getPath()));
-            if (entry == null) {
-                return;
-            }
-            try (InputStream stream = zipFile.getInputStream(entry)) {
-                NativeImage imageIn = NativeImage.read(stream);
-                width = imageIn.getWidth();
-                height = imageIn.getHeight();
-                TextureUtil.prepareImage(this.getId(), 0, width, height);
-                imageIn.upload(0, 0, 0, 0, 0, width, height, false, false, false, true);
-            } catch (IOException e) {
-                TouhouLittleMaid.LOGGER.error("Failed to load zip texture {}", texturePath, e);
-            }
-        } catch (IOException e) {
-            TouhouLittleMaid.LOGGER.error("Failed to open zip texture {}", texturePath, e);
-        }
+    private TextureContents decode(InputStream input) throws IOException {
+        var image = NativeImage.read(input);
+        width = image.getWidth();
+        height = image.getHeight();
+        return new TextureContents(image, null);
     }
 
     @Override

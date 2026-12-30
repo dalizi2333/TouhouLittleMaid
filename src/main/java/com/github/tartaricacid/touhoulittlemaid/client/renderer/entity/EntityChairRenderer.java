@@ -1,111 +1,51 @@
 package com.github.tartaricacid.touhoulittlemaid.client.renderer.entity;
 
-import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
-import com.github.tartaricacid.touhoulittlemaid.client.animation.script.GlWrapper;
-import com.github.tartaricacid.touhoulittlemaid.client.model.bedrock.BedrockModel;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.CustomPackLoader;
-import com.github.tartaricacid.touhoulittlemaid.client.resource.pojo.ChairModelInfo;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
-import com.github.tartaricacid.touhoulittlemaid.init.InitItems;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.entity.LivingEntityRenderer;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 
-import javax.annotation.Nullable;
 import java.util.List;
 
-public class EntityChairRenderer extends LivingEntityRenderer<EntityChair, BedrockModel<EntityChair>> {
-    public static final ResourceLocation DEFAULT_TEXTURE = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/entity/empty.png");
+public class EntityChairRenderer extends BedrockLivingRenderer<EntityChair> {
     private static final String DEFAULT_CHAIR_ID = "touhou_little_maid:cushion";
     public static boolean renderHitBox = true;
-    private ChairModelInfo chairInfo;
-    private List<Object> chairAnimations;
-    private final GeckoEntityChairRenderer geckoEntityChairRenderer;
 
-    public EntityChairRenderer(EntityRendererProvider.Context rendererManager) {
-        super(rendererManager, new BedrockModel<>(), 0);
-        this.geckoEntityChairRenderer = new GeckoEntityChairRenderer(rendererManager);
+    public EntityChairRenderer(EntityRendererProvider.Context context) {
+        super(context, 0);
     }
 
     @Override
-    public void render(EntityChair chair, float entityYaw, float partialTicks, PoseStack poseStack, MultiBufferSource bufferIn, int packedLightIn) {
-        LocalPlayer player = Minecraft.getInstance().player;
-        if (canShowHitBox(player) && renderHitBox) {
-            renderHitBox(chair, poseStack, bufferIn);
-        } else {
-            renderChair(chair, entityYaw, partialTicks, poseStack, bufferIn, packedLightIn);
-        }
-    }
-
-    private boolean canShowHitBox(@Nullable Player player) {
-        if (player != null && player.isShiftKeyDown()) {
-            return player.getMainHandItem().getItem() == InitItems.CHAIR_SHOW.get();
-        }
-        return false;
-    }
-
-    private void renderHitBox(EntityChair chair, PoseStack poseStack, MultiBufferSource bufferIn) {
-        AABB aabb = chair.getBoundingBox().move(-chair.getX(), -chair.getY(), -chair.getZ());
-        LevelRenderer.renderLineBox(poseStack, bufferIn.getBuffer(RenderType.lines()), aabb, 1.0F, 0, 0, 1.0F);
-    }
-
-    private void renderChair(EntityChair chair, float entityYaw, float partialTicks, PoseStack poseStack, MultiBufferSource bufferIn, int packedLightIn) {
-        // 读取默认模型，用于清除不存在模型的缓存残留
-        CustomPackLoader.CHAIR_MODELS.getModel(DEFAULT_CHAIR_ID).ifPresent(model -> this.model = model);
-        CustomPackLoader.CHAIR_MODELS.getInfo(DEFAULT_CHAIR_ID).ifPresent(info -> this.chairInfo = info);
-        this.chairAnimations = null;
-
-        // 通过模型 id 获取对应数据
-        CustomPackLoader.CHAIR_MODELS.getModel(chair.getModelId()).ifPresent(model -> this.model = model);
-        CustomPackLoader.CHAIR_MODELS.getInfo(chair.getModelId()).ifPresent(info -> this.chairInfo = info);
-        CustomPackLoader.CHAIR_MODELS.getAnimation(chair.getModelId()).ifPresent(animations -> this.chairAnimations = animations);
-
-        // GeckoLib 接管渲染
-        if (this.chairInfo.isGeckoModel()) {
-            this.geckoEntityChairRenderer.setMainInfo(this.chairInfo);
-            this.geckoEntityChairRenderer.getAnimatableEntity(chair).setChair(this.chairInfo);
-            this.geckoEntityChairRenderer.render(chair, entityYaw, partialTicks, poseStack, bufferIn, packedLightIn);
-            return;
-        }
-
-        // 模型动画设置
-        this.model.setAnimations(this.chairAnimations);
-
-        GlWrapper.setPoseStack(poseStack);
-        super.render(chair, entityYaw, partialTicks, poseStack, bufferIn, packedLightIn);
-        GlWrapper.clearPoseStack();
+    protected AABB getBoundingBoxForCulling(EntityChair entity) {
+        var library = CustomPackLoader.CHAIR_MODELS;
+        String id = entity.getModelId();
+        float scale = library.getInfo(id).map(info -> info.getRenderEntityScale()).orElse(1.0F);
+        return bounds(entity, library.getModel(id).orElse(null), scale, super.getBoundingBoxForCulling(entity));
     }
 
     @Override
-    protected void scale(EntityChair chair, PoseStack poseStack, float partialTickTime) {
-        float scale = chairInfo.getRenderEntityScale();
-        poseStack.scale(scale, scale, scale);
+    public void extractRenderState(EntityChair chair, State state, float partialTick) {
+        super.extractRenderState(chair, state, partialTick);
+        var library = CustomPackLoader.CHAIR_MODELS;
+        String requested = chair.getModelId();
+        String key = library.getModel(requested).isPresent() ? requested : DEFAULT_CHAIR_ID;
+        var info = library.getInfo(key).orElse(null);
+        if (info == null) return;
+        state.texture = info.getTexture();
+        state.modelScale = info.getRenderEntityScale();
+        extractModel(chair, state, library.getModel(key).orElse(null), library.getAnimation(key).orElse(List.of()),
+                info.isGeckoModel(), () -> {});
     }
 
     @Override
-    public ResourceLocation getTextureLocation(EntityChair entity) {
-        if (chairInfo == null) {
-            return DEFAULT_TEXTURE;
-        }
-        return chairInfo.getTexture();
+    protected void setupRotations(State state, PoseStack stack, float bodyRot, float entityScale) {
+        stack.mulPose(Axis.YP.rotationDegrees(180 - bodyRot));
     }
 
     @Override
-    protected void setupRotations(EntityChair chair, PoseStack poseStack, float ageInTicks, float rotationYaw, float partialTicks, float pScale) {
-        poseStack.mulPose(Axis.YP.rotationDegrees(180 - rotationYaw));
-    }
-
-    @Override
-    protected boolean shouldShowName(EntityChair entity) {
+    protected boolean shouldShowName(EntityChair entity, double distance) {
         return entity.shouldShowName();
     }
 }

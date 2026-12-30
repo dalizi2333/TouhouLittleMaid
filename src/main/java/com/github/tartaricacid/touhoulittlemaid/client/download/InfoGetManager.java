@@ -19,12 +19,11 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
-import net.neoforged.neoforge.internal.versions.neoforge.NeoForgeVersion;
+import net.neoforged.neoforge.common.NeoForgeVersion;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -51,8 +50,8 @@ import java.util.concurrent.TimeUnit;
  * @author TartaricAcid
  * @date 2020/1/12 15:32
  **/
-@OnlyIn(Dist.CLIENT)
-@EventBusSubscriber(modid = TouhouLittleMaid.MOD_ID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
+
+@EventBusSubscriber(modid = TouhouLittleMaid.AIC_ID, value = Dist.CLIENT)
 public class InfoGetManager {
     /**
      * 线路 1，PCL 作者宅魂 Kill 提供的 CDN
@@ -90,11 +89,11 @@ public class InfoGetManager {
 
         map.put("X-Minecraft-Username", user.getName());
         map.put("X-Minecraft-UUID", UndashedUuid.toString(user.getProfileId()));
-        map.put("X-Minecraft-Version", currentVersion.getName());
-        map.put("X-Minecraft-Version-ID", currentVersion.getId());
+        map.put("X-Minecraft-Version", currentVersion.name());
+        map.put("X-Minecraft-Version-ID", currentVersion.id());
         map.put("X-NeoForge-Version", NeoForgeVersion.getVersion());
-        map.put("X-TLM-Version", ModList.get().getModFileById(TouhouLittleMaid.MOD_ID).versionString());
-        map.put("User-Agent", "Minecraft Java/" + currentVersion.getName());
+        map.put("X-TLM-Version", ModList.get().getModFileById(TouhouLittleMaid.AIC_ID).versionString());
+        map.put("User-Agent", "Minecraft Java/" + currentVersion.name());
 
         return map;
     }
@@ -212,7 +211,14 @@ public class InfoGetManager {
 
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
-        event.enqueueWork(InfoGetManager::checkInfoJsonFile);
+        if (Boolean.getBoolean("touhou_little_maid.offline")) {
+            event.enqueueWork(() -> {
+                File index = INFO_JSON_FILE.toFile();
+                if (index.isFile()) loadInfoJson(index);
+            });
+        } else {
+            event.enqueueWork(InfoGetManager::checkInfoJsonFile);
+        }
     }
 
     public static void downloadPack(DownloadInfo info) {

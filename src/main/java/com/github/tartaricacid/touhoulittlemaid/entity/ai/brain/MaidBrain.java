@@ -1,5 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.ai.brain;
 
+import net.minecraft.world.entity.ai.memory.MemoryStatus;
+
 import com.github.tartaricacid.touhoulittlemaid.api.entity.ai.IExtraMaidBrain;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.ride.MaidRideBegTask;
@@ -52,8 +54,31 @@ public final class MaidBrain {
         return ImmutableList.copyOf(defaultTypes);
     }
 
+    // Brain.pack() filters non-persistent entries, including the current target. A live task
+    // change must keep them and their remaining lifetimes, without serializing entity references.
+    public static void transferMemories(Brain<EntityMaid> source, Brain<EntityMaid> target) {
+        source.forEach(new Brain.Visitor() {
+            @Override
+            public <U> void acceptEmpty(MemoryModuleType<U> type) {
+            }
+
+            @Override
+            public <U> void accept(MemoryModuleType<U> type, U value) {
+                if (target.checkMemory(type, MemoryStatus.REGISTERED)) {
+                    target.setMemory(type, value);
+                }
+            }
+
+            @Override
+            public <U> void accept(MemoryModuleType<U> type, U value, long timeToLive) {
+                if (target.checkMemory(type, MemoryStatus.REGISTERED)) {
+                    target.setMemoryWithExpiry(type, value, timeToLive);
+                }
+            }
+        });
+    }
+
     public static void registerBrainGoals(Brain<EntityMaid> brain, EntityMaid maid) {
-        registerSchedule(brain, maid);
         registerCoreGoals(brain);
         registerPanicGoals(brain);
 
@@ -69,21 +94,6 @@ public final class MaidBrain {
         brain.setDefaultActivity(Activity.IDLE);
         brain.setActiveActivityIfPossible(Activity.IDLE);
         MaidUpdateActivityFromSchedule.updateActivityFromSchedule(maid, brain);
-    }
-
-    private static void registerSchedule(Brain<EntityMaid> brain, EntityMaid maid) {
-        switch (maid.getSchedule()) {
-            case ALL:
-                brain.setSchedule(InitEntities.MAID_ALL_DAY_SCHEDULES.get());
-                break;
-            case NIGHT:
-                brain.setSchedule(InitEntities.MAID_NIGHT_SHIFT_SCHEDULES.get());
-                break;
-            case DAY:
-            default:
-                brain.setSchedule(InitEntities.MAID_DAY_SHIFT_SCHEDULES.get());
-                break;
-        }
     }
 
     private static void registerCoreGoals(Brain<EntityMaid> brain) {
@@ -105,7 +115,7 @@ public final class MaidBrain {
         List<Pair<Integer, BehaviorControl<? super EntityMaid>>> behaviors = Lists.newArrayList(swimJump, climb, breathAir, breathAirStop,
                 look, maidPanic, maidAwait, interactWithDoor, walkToTarget, followOwner, followOwnerVehicle, healSelf, pickupItem, clearSleep);
         ExtraMaidBrainManager.EXTRA_MAID_BRAINS.forEach(extra -> behaviors.addAll(extra.getCoreBehaviors()));
-        brain.addActivity(Activity.CORE, ImmutableList.copyOf(behaviors));
+        brain.addActivity(Activity.CORE, ImmutableList.copyOf(behaviors), ImmutableSet.of(), ImmutableSet.of());
     }
 
     private static void registerIdleGoals(Brain<EntityMaid> brain) {
@@ -122,7 +132,7 @@ public final class MaidBrain {
 
         List<Pair<Integer, BehaviorControl<? super EntityMaid>>> behaviors = Lists.newArrayList(beg, homeMeal, joy, stealEdibleMove, stealEdibleUse, supplemented, updateActivity);
         ExtraMaidBrainManager.EXTRA_MAID_BRAINS.forEach(extra -> behaviors.addAll(extra.getIdleBehaviors()));
-        brain.addActivity(Activity.IDLE, ImmutableList.copyOf(behaviors));
+        brain.addActivity(Activity.IDLE, ImmutableList.copyOf(behaviors), ImmutableSet.of(), ImmutableSet.of());
     }
 
     private static void registerWorkGoals(Brain<EntityMaid> brain, EntityMaid maid) {
@@ -147,7 +157,7 @@ public final class MaidBrain {
         for (IExtraMaidBrain extra : ExtraMaidBrainManager.EXTRA_MAID_BRAINS) {
             pairMaidList.addAll(extra.getWorkBehaviors());
         }
-        brain.addActivity(Activity.WORK, ImmutableList.copyOf(pairMaidList));
+        brain.addActivity(Activity.WORK, ImmutableList.copyOf(pairMaidList), ImmutableSet.of(), ImmutableSet.of());
     }
 
     private static void registerRestGoals(Brain<EntityMaid> brain) {
@@ -157,7 +167,7 @@ public final class MaidBrain {
 
         List<Pair<Integer, BehaviorControl<? super EntityMaid>>> behaviors = Lists.newArrayList(bed, supplemented, updateActivity);
         ExtraMaidBrainManager.EXTRA_MAID_BRAINS.forEach(extra -> behaviors.addAll(extra.getRestBehaviors()));
-        brain.addActivity(Activity.REST, ImmutableList.copyOf(behaviors));
+        brain.addActivity(Activity.REST, ImmutableList.copyOf(behaviors), ImmutableSet.of(), ImmutableSet.of());
     }
 
     private static void registerPanicGoals(Brain<EntityMaid> brain) {
@@ -166,7 +176,7 @@ public final class MaidBrain {
 
         List<Pair<Integer, BehaviorControl<? super EntityMaid>>> behaviors = Lists.newArrayList(clearHurt, runAway);
         ExtraMaidBrainManager.EXTRA_MAID_BRAINS.forEach(extra -> behaviors.addAll(extra.getPanicBehaviors()));
-        brain.addActivity(Activity.PANIC, ImmutableList.copyOf(behaviors));
+        brain.addActivity(Activity.PANIC, ImmutableList.copyOf(behaviors), ImmutableSet.of(), ImmutableSet.of());
     }
 
     private static void registerRideIdleGoals(Brain<EntityMaid> brain) {
@@ -177,7 +187,7 @@ public final class MaidBrain {
 
         List<Pair<Integer, BehaviorControl<? super EntityMaid>>> behaviors = Lists.newArrayList(beg, homeMeal, look, updateActivity);
         ExtraMaidBrainManager.EXTRA_MAID_BRAINS.forEach(extra -> behaviors.addAll(extra.getRideIdleBehaviors()));
-        brain.addActivity(InitEntities.RIDE_IDLE.get(), ImmutableList.copyOf(behaviors));
+        brain.addActivity(InitEntities.RIDE_IDLE.get(), ImmutableList.copyOf(behaviors), ImmutableSet.of(), ImmutableSet.of());
     }
 
     private static void registerRideWorkGoals(Brain<EntityMaid> brain, EntityMaid maid) {
@@ -196,14 +206,14 @@ public final class MaidBrain {
         for (IExtraMaidBrain extra : ExtraMaidBrainManager.EXTRA_MAID_BRAINS) {
             pairMaidList.addAll(extra.getRideWorkBehaviors());
         }
-        brain.addActivity(InitEntities.RIDE_WORK.get(), ImmutableList.copyOf(pairMaidList));
+        brain.addActivity(InitEntities.RIDE_WORK.get(), ImmutableList.copyOf(pairMaidList), ImmutableSet.of(), ImmutableSet.of());
     }
 
     private static void registerRideRestGoals(Brain<EntityMaid> brain) {
         Pair<Integer, BehaviorControl<? super EntityMaid>> updateActivity = Pair.of(99, new MaidUpdateActivityFromSchedule());
         List<Pair<Integer, BehaviorControl<? super EntityMaid>>> behaviors = Lists.newArrayList(updateActivity);
         ExtraMaidBrainManager.EXTRA_MAID_BRAINS.forEach(extra -> behaviors.addAll(extra.getRideRestBehaviors()));
-        brain.addActivity(InitEntities.RIDE_REST.get(), ImmutableList.copyOf(behaviors));
+        brain.addActivity(InitEntities.RIDE_REST.get(), ImmutableList.copyOf(behaviors), ImmutableSet.of(), ImmutableSet.of());
     }
 
     private static MaidRunOne getLookAndRandomWalk(Predicate<EntityMaid> enableCondition) {

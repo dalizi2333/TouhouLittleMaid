@@ -6,6 +6,10 @@ import org.joml.Vector3f;
 
 public interface BedrockCube {
     int NUM_CUBE_FACES = 6;
+
+    default int vertexCount() {
+        return NUM_CUBE_FACES * 4;
+    }
     int VERTEX_X1_Y1_Z1 = 0,
             VERTEX_X2_Y1_Z1 = 1,
             VERTEX_X2_Y2_Z1 = 2,

@@ -20,8 +20,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 
 import javax.annotation.Nullable;
 import javax.annotation.ParametersAreNonnullByDefault;
@@ -29,7 +27,6 @@ import javax.script.Invocable;
 import java.util.HashMap;
 import java.util.List;
 
-@OnlyIn(Dist.CLIENT)
 public class BedrockModel<T extends LivingEntity> extends AbstractBedrockEntityModel<T> {
     /**
      * 用于自定义动画的变量

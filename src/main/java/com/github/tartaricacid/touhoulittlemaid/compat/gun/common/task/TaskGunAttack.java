@@ -14,7 +14,7 @@ import com.github.tartaricacid.touhoulittlemaid.init.InitSounds;
 import com.github.tartaricacid.touhoulittlemaid.util.SoundUtil;
 import com.google.common.collect.Lists;
 import com.mojang.datafixers.util.Pair;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.behavior.BehaviorControl;
@@ -29,11 +29,11 @@ import java.util.List;
 import java.util.function.Predicate;
 
 public class TaskGunAttack implements IRangedAttackTask {
-    public static final ResourceLocation UID = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "gun_attack");
+    public static final Identifier UID = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "gun_attack");
     private static ItemStack ICON;
 
     @Override
-    public ResourceLocation getUid() {
+    public Identifier getUid() {
         return UID;
     }
 
@@ -59,8 +59,9 @@ public class TaskGunAttack implements IRangedAttackTask {
     @Override
     public List<Pair<Integer, BehaviorControl<? super EntityMaid>>> createBrainTasks(EntityMaid maid) {
         BehaviorControl<EntityMaid> supplementedTask = StartAttacking.create(
-                this::mainhandHoldGun, IRangedAttackTask::findFirstValidAttackTarget);
-        BehaviorControl<EntityMaid> findTargetTask = StopAttackingIfTargetInvalid.create(target ->
+                (server, candidate) -> this.mainhandHoldGun(candidate),
+                (server, candidate) -> IRangedAttackTask.findFirstValidAttackTarget(candidate));
+        BehaviorControl<EntityMaid> findTargetTask = StopAttackingIfTargetInvalid.create((server, target) ->
                 !this.mainhandHoldGun(maid) || farAway(target, maid));
         BehaviorControl<EntityMaid> gunWalkTargetTask = MaidRangedWalkToTarget.create(0.6f);
         BehaviorControl<EntityMaid> gunAttackStrafingTask = new GunAttackStrafingTask();
@@ -81,8 +82,9 @@ public class TaskGunAttack implements IRangedAttackTask {
     public List<Pair<Integer, BehaviorControl<? super EntityMaid>>> createRideBrainTasks(EntityMaid maid) {
         // 因为骑乘载具时，也会有射击，故此处设定敌对目标使用 canStartAttacking 方法
         BehaviorControl<EntityMaid> supplementedTask = StartAttacking.create(
-                GunCommonUtil::canStartAttacking, IRangedAttackTask::findFirstValidAttackTarget);
-        BehaviorControl<EntityMaid> findTargetTask = StopAttackingIfTargetInvalid.create(target ->
+                (server, candidate) -> GunCommonUtil.canStartAttacking(candidate),
+                (server, candidate) -> IRangedAttackTask.findFirstValidAttackTarget(candidate));
+        BehaviorControl<EntityMaid> findTargetTask = StopAttackingIfTargetInvalid.create((server, target) ->
                 !GunCommonUtil.canStartAttacking(maid) || farAway(target, maid));
         BehaviorControl<EntityMaid> gunShootTargetTask = new GunShootTargetTask();
 
@@ -97,8 +99,8 @@ public class TaskGunAttack implements IRangedAttackTask {
     public AABB searchDimension(EntityMaid maid) {
         if (GunCommonUtil.canStartAttacking(maid)) {
             float searchRange = this.searchRadius(maid);
-            if (maid.hasRestriction()) {
-                return new AABB(maid.getRestrictCenter()).inflate(searchRange);
+            if (maid.hasHome()) {
+                return new AABB(maid.getHomePosition()).inflate(searchRange);
             } else {
                 return maid.getBoundingBox().inflate(searchRange);
             }

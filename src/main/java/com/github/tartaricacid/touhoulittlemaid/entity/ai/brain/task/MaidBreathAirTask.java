@@ -1,5 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.task;
 
+import net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect;
+
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.MaidPathFindingBFS;
 import com.github.tartaricacid.touhoulittlemaid.init.InitItems;
@@ -27,9 +29,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.pathfinder.NodeEvaluator;
-import net.neoforged.neoforge.items.wrapper.RangedWrapper;
 
-import java.util.List;
 import java.util.Optional;
 
 /**
@@ -155,7 +155,7 @@ public class MaidBreathAirTask extends Behavior<EntityMaid> {
     private void startEatBreatheItem(EntityMaid maid, ItemStack stack, InteractionHand hand) {
         maid.getSwimManager().setEatBreatheItem(true);
 
-        FoodProperties foodProperties = stack.getFoodProperties(maid);
+        FoodProperties foodProperties = stack.get(DataComponents.FOOD);
         float total = 0;
         if (foodProperties != null) {
             int nutrition = foodProperties.nutrition();
@@ -188,20 +188,16 @@ public class MaidBreathAirTask extends Behavior<EntityMaid> {
         }
 
         // 或者能提供水下呼吸的食物
-        FoodProperties foodProperties = stack.getFoodProperties(maid);
+        FoodProperties foodProperties = stack.get(DataComponents.FOOD);
         if (foodProperties == null) {
             return false;
         }
-        List<FoodProperties.PossibleEffect> effects = foodProperties.effects();
-        if (effects.isEmpty()) {
-            return false;
-        }
-        for (FoodProperties.PossibleEffect effect : effects) {
-            if (effect.effect().getEffect() == MobEffects.WATER_BREATHING) {
-                return true;
-            }
-        }
-        return false;
+        var consumable = stack.get(DataComponents.CONSUMABLE);
+        return consumable != null && consumable.onConsumeEffects().stream()
+                .filter(ApplyStatusEffectsConsumeEffect.class::isInstance)
+                .map(ApplyStatusEffectsConsumeEffect.class::cast)
+                .flatMap(effect -> effect.effects().stream())
+                .anyMatch(effect -> effect.getEffect().equals(MobEffects.WATER_BREATHING));
     }
 
 

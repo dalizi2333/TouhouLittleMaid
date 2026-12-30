@@ -1,5 +1,6 @@
 {
-  "parent": "builtin/entity",
+  "parent": "minecraft:block/block",
+  "textures": { "particle": "touhou_little_maid:item/picnic_basket" },
   "gui_light": "front",
   "display": {
     "thirdperson_righthand": {

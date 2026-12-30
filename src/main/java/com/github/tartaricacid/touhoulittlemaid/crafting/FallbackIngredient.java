@@ -2,12 +2,15 @@ package com.github.tartaricacid.touhoulittlemaid.crafting;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.init.InitRecipes;
+
 import com.google.gson.JsonElement;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.Dynamic;
 import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.Holder;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.neoforged.fml.ModList;
@@ -17,6 +20,7 @@ import net.neoforged.neoforge.common.crafting.IngredientType;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Stream;
+import javax.annotation.Nullable;
 
 public final class FallbackIngredient implements ICustomIngredient {
     private static final Codec<JsonElement> JSON_ELEMENT_CODEC = Codec.PASSTHROUGH.xmap(
@@ -29,7 +33,7 @@ public final class FallbackIngredient implements ICustomIngredient {
     ).apply(instance, FallbackIngredient::new));
 
     private final List<FallbackEntry> fallbacks;
-    private final Ingredient resolvedIngredient;
+    private final @Nullable Ingredient resolvedIngredient;
 
     public FallbackIngredient(List<FallbackEntry> fallbacks) {
         this.fallbacks = List.copyOf(fallbacks);
@@ -42,17 +46,17 @@ public final class FallbackIngredient implements ICustomIngredient {
 
     @Override
     public boolean test(ItemStack stack) {
-        return this.resolvedIngredient.test(stack);
+        return this.resolvedIngredient != null && this.resolvedIngredient.test(stack);
     }
 
     @Override
-    public Stream<ItemStack> getItems() {
-        return Stream.of(this.resolvedIngredient.getItems());
+    public Stream<Holder<Item>> items() {
+        return this.resolvedIngredient == null ? Stream.empty() : this.resolvedIngredient.items();
     }
 
     @Override
     public boolean isSimple() {
-        return this.resolvedIngredient.isSimple();
+        return this.resolvedIngredient == null || this.resolvedIngredient.isSimple();
     }
 
     @Override
@@ -60,7 +64,7 @@ public final class FallbackIngredient implements ICustomIngredient {
         return InitRecipes.FALLBACK_INGREDIENT_TYPE.get();
     }
 
-    private static Ingredient resolveIngredient(List<FallbackEntry> fallbacks) {
+    private static @Nullable Ingredient resolveIngredient(List<FallbackEntry> fallbacks) {
         for (FallbackEntry entry : fallbacks) {
             if (!ModList.get().isLoaded(entry.modid())) {
                 continue;
@@ -71,7 +75,7 @@ public final class FallbackIngredient implements ICustomIngredient {
                 return parsed.get();
             }
         }
-        return Ingredient.EMPTY;
+        return null;
     }
 
     public record FallbackEntry(String modid, JsonElement value) {

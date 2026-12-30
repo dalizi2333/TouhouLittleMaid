@@ -8,8 +8,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jetbrains.annotations.NotNull;
 
@@ -36,7 +34,6 @@ public record SyncDataPackage(float power, int maidNum) implements CustomPacketP
         }
     }
 
-    @OnlyIn(Dist.CLIENT)
     private static void handleData(SyncDataPackage message) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) {

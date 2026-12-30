@@ -1,5 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.client.gui.entity.maid.ai.settings;
 
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+
 import com.github.tartaricacid.touhoulittlemaid.ai.manager.site.AvailableSites;
 import com.github.tartaricacid.touhoulittlemaid.ai.service.llm.LLMSite;
 import com.github.tartaricacid.touhoulittlemaid.ai.service.stt.STTApiType;
@@ -13,11 +15,10 @@ import com.github.tartaricacid.touhoulittlemaid.config.subconfig.AIConfig;
 import com.github.tartaricacid.touhoulittlemaid.network.message.ai.OpenMaidAIChatPacket;
 import com.github.tartaricacid.touhoulittlemaid.util.Rectangle;
 import com.google.common.collect.Maps;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
@@ -117,7 +118,7 @@ public abstract class AIChatSettingsHubScreen extends Screen {
     /**
      * 在列表区域右侧绘制滚动条
      */
-    protected void renderListScrollbar(GuiGraphics graphics, int totalCount, int visibleCount) {
+    protected void renderListScrollbar(GuiGraphicsExtractor graphics, int totalCount, int visibleCount) {
         if (this.listArea == null || totalCount <= visibleCount) {
             return;
         }
@@ -138,10 +139,10 @@ public abstract class AIChatSettingsHubScreen extends Screen {
     /**
      * 在 LLM 和 TTS 站点权限不足时绘制提示文本
      */
-    protected void renderInsufficientPermissions(GuiGraphics graphics) {
+    protected void renderInsufficientPermissions(GuiGraphicsExtractor graphics) {
         if (this.insufficientPermissions) {
             MutableComponent text = Component.translatable("ai.touhou_little_maid.chat.settings.hub.insufficient_permissions");
-            graphics.drawWordWrap(font, text, getContentX() + 20, getContentY() + 20, getContentWidth() - 60, 0xFFFF5555);
+            graphics.textWithWordWrap(font, text, getContentX() + 20, getContentY() + 20, getContentWidth() - 60, 0xFFFF5555);
         }
     }
 
@@ -228,15 +229,15 @@ public abstract class AIChatSettingsHubScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.renderBackground(graphics, mouseX, mouseY, partialTick);
-        super.render(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
 
     @Override
     public void onClose() {
         if (this.parent instanceof AIChatScreen chatScreen && chatScreen.getMaid().isAlive()) {
-            PacketDistributor.sendToServer(new OpenMaidAIChatPacket(chatScreen.getMaid()));
+            ClientPacketDistributor.sendToServer(new OpenMaidAIChatPacket(chatScreen.getMaid()));
         } else {
             this.getMinecraft().setScreen(null);
         }

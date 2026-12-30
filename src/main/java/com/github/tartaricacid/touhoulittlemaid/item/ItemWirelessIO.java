@@ -1,5 +1,11 @@
 package com.github.tartaricacid.touhoulittlemaid.item;
 
+import com.github.tartaricacid.touhoulittlemaid.util.MaidTagIO;
+
+import java.util.function.Consumer;
+
+import net.minecraft.world.item.component.TooltipDisplay;
+
 import com.github.tartaricacid.touhoulittlemaid.api.bauble.IChestType;
 import com.github.tartaricacid.touhoulittlemaid.init.InitItems;
 import com.github.tartaricacid.touhoulittlemaid.inventory.chest.ChestManager;
@@ -13,7 +19,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -36,8 +41,8 @@ public class ItemWirelessIO extends Item implements MenuProvider {
     private static final int FILTER_LIST_SIZE = 9;
     private static final String TOOLTIPS_PREFIX = "§a▍ §7";
 
-    public ItemWirelessIO() {
-        super((new Properties()).stacksTo(1));
+    public ItemWirelessIO(Item.Properties properties) {
+        super(properties.stacksTo(1));
     }
 
     public static void setMode(ItemStack stack, boolean maidToChest) {
@@ -71,7 +76,7 @@ public class ItemWirelessIO extends Item implements MenuProvider {
         if (stack.getItem() == InitItems.WIRELESS_IO.get()) {
             CompoundTag tag = stack.get(FILTER_LIST_TAG);
             if (tag != null) {
-                handler.deserializeNBT(provider, tag);
+                handler.deserialize(MaidTagIO.input(provider, tag));
             }
         }
         return handler;
@@ -79,7 +84,7 @@ public class ItemWirelessIO extends Item implements MenuProvider {
 
     public static void setFilterList(HolderLookup.Provider provider, ItemStack stack, ItemStackHandler itemStackHandler) {
         if (stack.getItem() == InitItems.WIRELESS_IO.get()) {
-            stack.set(FILTER_LIST_TAG, itemStackHandler.serializeNBT(provider));
+            stack.set(FILTER_LIST_TAG, MaidTagIO.save(provider, itemStackHandler::serialize));
         }
     }
 
@@ -133,23 +138,23 @@ public class ItemWirelessIO extends Item implements MenuProvider {
             if (type.canOpenByPlayer(te, player)) {
                 ItemStack stack = player.getMainHandItem();
                 setBindingPos(stack, pos);
-                return InteractionResult.sidedSuccess(worldIn.isClientSide);
+                return InteractionResult.SUCCESS;
             }
         }
         return super.useOn(context);
     }
 
     @Override
-    public InteractionResultHolder<ItemStack> use(Level worldIn, Player playerIn, InteractionHand handIn) {
+    public InteractionResult use(Level worldIn, Player playerIn, InteractionHand handIn) {
         if (handIn == InteractionHand.MAIN_HAND && playerIn instanceof ServerPlayer) {
             playerIn.openMenu(this, buffer -> ItemStack.STREAM_CODEC.encode(buffer, playerIn.getMainHandItem()));
-            return InteractionResultHolder.success(playerIn.getMainHandItem());
+            return InteractionResult.SUCCESS.heldItemTransformedTo(playerIn.getMainHandItem());
         }
         return super.use(worldIn, playerIn, handIn);
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, @Nullable Item.TooltipContext worldIn, List<Component> tooltip, TooltipFlag flagIn) {
+    public void appendHoverText(ItemStack stack, Item.TooltipContext worldIn, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flagIn) {
         boolean maidToChest = isMaidToChest(stack);
         boolean isBlacklist = isBlacklist(stack);
         BlockPos pos = getBindingPos(stack);
@@ -165,12 +170,12 @@ public class ItemWirelessIO extends Item implements MenuProvider {
                         pos.getX(), pos.getY(), pos.getZ()) :
                 I18n.get("tooltips.touhou_little_maid.wireless_io.binding_pos.none");
 
-        tooltip.add(Component.literal(TOOLTIPS_PREFIX + ioModeText));
-        tooltip.add(Component.literal(TOOLTIPS_PREFIX + filterModeText));
-        tooltip.add(Component.literal(TOOLTIPS_PREFIX + hasPos));
-        tooltip.add(Component.literal(" "));
-        tooltip.add(Component.translatable("tooltips.touhou_little_maid.wireless_io.usage.1").withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable("tooltips.touhou_little_maid.wireless_io.usage.2").withStyle(ChatFormatting.GRAY));
+        tooltip.accept(Component.literal(TOOLTIPS_PREFIX + ioModeText));
+        tooltip.accept(Component.literal(TOOLTIPS_PREFIX + filterModeText));
+        tooltip.accept(Component.literal(TOOLTIPS_PREFIX + hasPos));
+        tooltip.accept(Component.literal(" "));
+        tooltip.accept(Component.translatable("tooltips.touhou_little_maid.wireless_io.usage.1").withStyle(ChatFormatting.GRAY));
+        tooltip.accept(Component.translatable("tooltips.touhou_little_maid.wireless_io.usage.2").withStyle(ChatFormatting.GRAY));
     }
 
     @Override

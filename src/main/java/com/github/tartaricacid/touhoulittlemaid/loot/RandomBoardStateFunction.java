@@ -3,25 +3,23 @@ package com.github.tartaricacid.touhoulittlemaid.loot;
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.datapack.BoardStateData;
 import com.github.tartaricacid.touhoulittlemaid.datapack.pojo.BoardStateRecord;
-import com.github.tartaricacid.touhoulittlemaid.init.InitLootModifier;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemBoardState;
 import com.github.tartaricacid.touhoulittlemaid.util.WeightedPicker;
 import com.google.common.collect.Lists;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.functions.LootItemConditionalFunction;
 import net.minecraft.world.level.storage.loot.functions.LootItemFunction;
-import net.minecraft.world.level.storage.loot.functions.LootItemFunctionType;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 
 import java.util.List;
 
 public class RandomBoardStateFunction extends LootItemConditionalFunction {
-    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "board_state_randomly");
+    public static final Identifier ID = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "board_state_randomly");
     public static final MapCodec<RandomBoardStateFunction> CODEC = RecordCodecBuilder.mapCodec(
             instance -> commonFields(instance).and(
                     Codec.STRING.listOf().fieldOf("tags").forGetter(f -> f.tags)
@@ -74,8 +72,8 @@ public class RandomBoardStateFunction extends LootItemConditionalFunction {
     }
 
     @Override
-    public LootItemFunctionType<? extends LootItemConditionalFunction> getType() {
-        return InitLootModifier.BOARD_STATE_RANDOMLY.get();
+    public MapCodec<RandomBoardStateFunction> codec() {
+        return CODEC;
     }
 
     public static class Builder extends LootItemConditionalFunction.Builder<RandomBoardStateFunction.Builder> {

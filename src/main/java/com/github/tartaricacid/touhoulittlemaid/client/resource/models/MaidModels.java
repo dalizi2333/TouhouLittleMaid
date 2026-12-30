@@ -1,19 +1,15 @@
 package com.github.tartaricacid.touhoulittlemaid.client.resource.models;
 
-import com.github.tartaricacid.touhoulittlemaid.client.gui.entity.cache.CacheIconManager;
 import com.github.tartaricacid.touhoulittlemaid.client.model.bedrock.BedrockModel;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.pojo.CustomModelPack;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.pojo.MaidModelInfo;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
 import net.minecraft.world.entity.Mob;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 
 import javax.annotation.Nullable;
 import java.util.*;
 
-@OnlyIn(Dist.CLIENT)
 public final class MaidModels {
     private static final String JSON_FILE_NAME = "maid_model.json";
     private static MaidModels INSTANCE;
@@ -63,7 +59,6 @@ public final class MaidModels {
 
     public void addPack(CustomModelPack<MaidModelInfo> pack) {
         this.packList.add(pack);
-        CacheIconManager.addMaidPack(pack);
     }
 
     public void putModel(String modelId, BedrockModel<Mob> modelJson) {

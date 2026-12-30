@@ -1,4 +1,5 @@
 {
+  "gui.touhou_little_maid.local_actor": "Maid · Local YSM (shares model name)",
   "ai.touhou_little_maid.chat.llm.empty": "There are no LLM sites available, check if the relevant sites are configured",
   "ai.touhou_little_maid.chat.tts.empty": "There are no TTS sites available, check if the relevant sites are configured",
   "ai.touhou_little_maid.chat.stt.empty": "There are no STT sites available, check if the relevant sites are configured",

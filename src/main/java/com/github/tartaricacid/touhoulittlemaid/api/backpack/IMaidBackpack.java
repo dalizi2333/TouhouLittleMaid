@@ -1,26 +1,22 @@
 package com.github.tartaricacid.touhoulittlemaid.api.backpack;
 
+import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.BackpackManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityTombstone;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.item.BackpackLevel;
 import com.github.tartaricacid.touhoulittlemaid.util.ItemsUtil;
-import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.model.EntityModel;
-import net.minecraft.client.model.geom.EntityModelSet;
-import net.minecraft.resources.ResourceLocation;
+
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 
 import javax.annotation.Nullable;
 
-
 public abstract class IMaidBackpack {
-    public abstract ResourceLocation getId();
+    public abstract Identifier getId();
 
     public abstract Item getItem();
 
@@ -47,16 +43,16 @@ public abstract class IMaidBackpack {
 
     public abstract int getAvailableMaxContainerIndex();
 
-    @OnlyIn(Dist.CLIENT)
-    public abstract void offsetBackpackItem(PoseStack poseStack);
+    public abstract Appearance appearance();
 
-    @Nullable
-    @OnlyIn(Dist.CLIENT)
-    public abstract EntityModel<EntityMaid> getBackpackModel(EntityModelSet modelSet);
-
-    @Nullable
-    @OnlyIn(Dist.CLIENT)
-    public abstract ResourceLocation getBackpackTexture();
+    /** 仅传递资源标识和背后物品的局部变换。模型解析和绘制归客户端。 */
+    public record Appearance(@Nullable Identifier model, @Nullable Identifier texture, float pitch, float y, float z) {
+        public static Appearance builtIn(String model, String texture, float pitch, float y, float z) {
+            return new Appearance(Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "bedrock/entity/backpack/" + model),
+                    Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/backpack/" + texture + ".png"),
+                    pitch, y, z);
+        }
+    }
 
     protected final void dropAllItems(EntityMaid maid) {
         ItemsUtil.dropEntityItems(maid, maid.getMaidInv(), BackpackLevel.EMPTY_CAPACITY);

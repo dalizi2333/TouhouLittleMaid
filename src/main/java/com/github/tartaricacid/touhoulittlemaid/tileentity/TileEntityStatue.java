@@ -1,6 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.tileentity;
 
 import com.github.tartaricacid.touhoulittlemaid.init.InitBlocks;
+
 import com.google.common.collect.Lists;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -8,8 +9,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.Vec3i;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtUtils;
-import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
@@ -18,12 +18,14 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
-import javax.annotation.Nullable;
 import java.util.List;
+import javax.annotation.Nullable;
 
 public class TileEntityStatue extends BlockEntity {
-    public static final BlockEntityType<TileEntityStatue> TYPE = BlockEntityType.Builder.of(TileEntityStatue::new, InitBlocks.STATUE.get()).build(null);
+    public static final BlockEntityType<TileEntityStatue> TYPE = new BlockEntityType<>(TileEntityStatue::new, InitBlocks.STATUE.get());
     private static final String STATUE_SIZE_TAG = "StatueSize";
     private static final String CORE_BLOCK_TAG = "CoreBlock";
     private static final String CORE_BLOCK_POS_TAG = "CoreBlockPos";
@@ -54,37 +56,37 @@ public class TileEntityStatue extends BlockEntity {
     }
 
     @Override
-    public void saveAdditional(CompoundTag pTag, HolderLookup.Provider pRegistries) {
+    public void saveAdditional(ValueOutput output) {
         getPersistentData().putInt(STATUE_SIZE_TAG, size.ordinal());
         getPersistentData().putBoolean(CORE_BLOCK_TAG, isCoreBlock);
-        getPersistentData().put(CORE_BLOCK_POS_TAG, NbtUtils.writeBlockPos(coreBlockPos));
+        getPersistentData().put(CORE_BLOCK_POS_TAG, BlockPos.CODEC.encodeStart(NbtOps.INSTANCE, coreBlockPos).getOrThrow());
         getPersistentData().putString(STATUE_FACING_TAG, facing.getSerializedName());
         ListTag blockList = new ListTag();
         for (BlockPos pos : allBlocks) {
-            blockList.add(NbtUtils.writeBlockPos(pos));
+            blockList.add(BlockPos.CODEC.encodeStart(NbtOps.INSTANCE, pos).getOrThrow());
         }
         getPersistentData().put(ALL_BLOCKS_TAG, blockList);
         if (extraMaidData != null) {
             getPersistentData().put(EXTRA_MAID_DATA, extraMaidData);
         }
-        super.saveAdditional(pTag, pRegistries);
+        super.saveAdditional(output);
     }
 
     @Override
-    public void loadAdditional(CompoundTag pTag, HolderLookup.Provider pRegistries) {
-        super.loadAdditional(pTag, pRegistries);
-        size = Size.getSizeByIndex(getPersistentData().getInt(STATUE_SIZE_TAG));
-        isCoreBlock = getPersistentData().getBoolean(CORE_BLOCK_TAG);
-        NbtUtils.readBlockPos(getPersistentData(), CORE_BLOCK_POS_TAG).ifPresent(pos -> coreBlockPos = pos);
-        facing = Direction.byName(getPersistentData().getString(STATUE_FACING_TAG));
+    public void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        size = Size.getSizeByIndex(getPersistentData().getIntOr(STATUE_SIZE_TAG, 0));
+        isCoreBlock = getPersistentData().getBooleanOr(CORE_BLOCK_TAG, false);
+        getPersistentData().read(CORE_BLOCK_POS_TAG, BlockPos.CODEC).ifPresent(pos -> coreBlockPos = pos);
+        facing = Direction.byName(getPersistentData().getStringOr(STATUE_FACING_TAG, ""));
         allBlocks.clear();
-        ListTag blockList = getPersistentData().getList(ALL_BLOCKS_TAG, Tag.TAG_COMPOUND);
+        ListTag blockList = getPersistentData().getListOrEmpty(ALL_BLOCKS_TAG);
         for (int i = 0; i < blockList.size(); i++) {
-            int[] pos = blockList.getIntArray(i);
+            int[] pos = blockList.getIntArray(i).orElseGet(() -> new int[0]);
             allBlocks.add(new BlockPos(pos[0], pos[1], pos[2]));
         }
-        if (getPersistentData().contains(EXTRA_MAID_DATA, Tag.TAG_COMPOUND)) {
-            extraMaidData = getPersistentData().getCompound(EXTRA_MAID_DATA);
+        if ((getPersistentData().get(EXTRA_MAID_DATA) instanceof CompoundTag)) {
+            extraMaidData = getPersistentData().getCompoundOrEmpty(EXTRA_MAID_DATA);
         }
     }
 

@@ -5,7 +5,6 @@ import com.github.tartaricacid.simplebedrockmodel.client.bedrock.pojo.BedrockVer
 import com.github.tartaricacid.simplebedrockmodel.client.bedrock.pojo.CubesItem;
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.CustomJsAnimationManger;
-import com.github.tartaricacid.touhoulittlemaid.client.animation.gecko.condition.ConditionManager;
 import com.github.tartaricacid.touhoulittlemaid.client.gui.entity.cache.CacheIconManager;
 import com.github.tartaricacid.touhoulittlemaid.client.model.bedrock.BedrockModel;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.texture.FilePackTexture;
@@ -17,23 +16,21 @@ import com.github.tartaricacid.touhoulittlemaid.client.resource.pojo.CustomModel
 import com.github.tartaricacid.touhoulittlemaid.client.resource.pojo.MaidModelInfo;
 import com.github.tartaricacid.touhoulittlemaid.client.sound.CustomSoundLoader;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
-import com.github.tartaricacid.touhoulittlemaid.geckolib3.file.AnimationFile;
+import com.github.tartaricacid.touhoulittlemaid.util.MaidIdentifierAdapter;
 import com.github.tartaricacid.touhoulittlemaid.util.ZipFileCheck;
+
 import com.google.common.collect.Sets;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonSyntaxException;
 import com.google.gson.reflect.TypeToken;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Mob;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.Marker;
 import org.apache.logging.log4j.MarkerManager;
 
-import javax.annotation.Nullable;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -49,18 +46,18 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
+import javax.annotation.Nullable;
 
 import static com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid.LOGGER;
 
-@OnlyIn(Dist.CLIENT)
 public class CustomPackLoader {
     public static final Gson GSON = new GsonBuilder()
-            .registerTypeAdapter(ResourceLocation.class, new ResourceLocation.Serializer())
+            .registerTypeAdapter(Identifier.class, MaidIdentifierAdapter.INSTANCE)
             .registerTypeAdapter(CubesItem.class, new CubesItem.Deserializer())
             .create();
     public static final MaidModels MAID_MODELS = MaidModels.getInstance();
     public static final ChairModels CHAIR_MODELS = ChairModels.getInstance();
-    private static final Set<ResourceLocation> TMP_REGISTER_TEXTURE = Sets.newHashSet();
+    private static final Set<Identifier> TMP_REGISTER_TEXTURE = Sets.newHashSet();
     private static final String CUSTOM_PACK_DIR_NAME = "tlm_custom_pack";
     public static final Path PACK_FOLDER = Paths.get(Minecraft.getInstance().gameDirectory.toURI()).resolve(CUSTOM_PACK_DIR_NAME);
     private static final Marker MARKER = MarkerManager.getMarker("CustomPackLoader");
@@ -69,7 +66,6 @@ public class CustomPackLoader {
     public static void reloadPacks() {
         // 清除
         CustomJsAnimationManger.clearAll();
-        ConditionManager.clear();
         MAID_MODELS.clearAll();
         CHAIR_MODELS.clearAll();
         TMP_REGISTER_TEXTURE.clear();
@@ -169,11 +165,7 @@ public class CustomPackLoader {
                 registerFilePackTexture(rootPath, pack.getIcon());
             }
             for (MaidModelInfo maidModelItem : pack.getModelList()) {
-                if (maidModelItem.isGeckoModel()) {
-                    loadGeckoMaidModelElement(rootPath, maidModelItem);
-                } else {
-                    loadMaidModelElement(rootPath, maidModelItem);
-                }
+                loadMaidModelElement(rootPath, maidModelItem);
             }
             MAID_MODELS.addPack(pack);
         } catch (IOException e) {
@@ -190,7 +182,9 @@ public class CustomPackLoader {
         // 加载贴图
         registerFilePackTexture(rootPath, maidModelItem.getTexture());
         // 加载动画
-        @Nullable List<Object> animations = CustomJsAnimationManger.getCustomAnimation(rootPath, maidModelItem);
+        List<Object> animations = maidModelItem.isGeckoModel()
+                ? GeckoModelLoader.load(rootPath, maidModelItem.getAnimation(), false)
+                : CustomJsAnimationManger.getCustomAnimation(rootPath, maidModelItem);
         if (modelJson != null) {
             // 加载彩蛋，彩蛋不允许为空
             if (maidModelItem.getEasterEgg() != null && StringUtils.isNotBlank(maidModelItem.getEasterEgg().getTag())) {
@@ -201,84 +195,6 @@ public class CustomPackLoader {
             // 打印日志
             LOGGER.debug(MARKER, "Loaded model: {}", maidModelItem.getModel());
         }
-    }
-
-    private static void loadGeckoMaidModelElement(Path rootPath, MaidModelInfo maidModelItem) throws IOException {
-        ResourceLocation uid = maidModelItem.getModelId();
-        // 尝试加载模型
-        ResourceLocation modelLocation = maidModelItem.getModel();
-        File modelFile = rootPath.resolve("assets").resolve(modelLocation.getNamespace()).resolve(modelLocation.getPath()).toFile();
-        if (!modelFile.isFile()) {
-            return;
-        }
-        try (InputStream fileInputStream = Files.newInputStream(modelFile.toPath())) {
-            GeckoModelLoader.registerGeo(uid, fileInputStream);
-        }
-        // 加载贴图
-        registerFilePackTexture(rootPath, maidModelItem.getTexture());
-        // 加载动画
-        List<ResourceLocation> animation = maidModelItem.getAnimation();
-        if (animation == null || animation.isEmpty()) {
-            return;
-        }
-        AnimationFile animationData = new AnimationFile();
-        for (ResourceLocation animationPath : animation) {
-            if (animationPath.equals(GeckoModelLoader.DEFAULT_MAID_ANIMATION)) {
-                break;
-            }
-            File animationFile = rootPath.resolve("assets").resolve(animationPath.getNamespace()).resolve(animationPath.getPath()).toFile();
-            if (!animationFile.isFile()) {
-                continue;
-            }
-            try (InputStream fileInputStream = Files.newInputStream(animationFile.toPath())) {
-                GeckoModelLoader.mergeAnimationFile(fileInputStream, animationData);
-            }
-        }
-        GeckoModelLoader.registerMaidAnimations(uid, animationData);
-        if (maidModelItem.getEasterEgg() != null && StringUtils.isNotBlank(maidModelItem.getEasterEgg().getTag())) {
-            putMaidEasterEggData(maidModelItem, null, null);
-        } else {
-            MAID_MODELS.putInfo(uid.toString(), maidModelItem);
-        }
-        // 打印日志
-        LOGGER.debug(MARKER, "Loaded model: {}", maidModelItem.getModel());
-    }
-
-    private static void loadGeckoChairModelElement(Path rootPath, ChairModelInfo chairModelItem) throws IOException {
-        ResourceLocation uid = chairModelItem.getModelId();
-        // 尝试加载模型
-        ResourceLocation modelLocation = chairModelItem.getModel();
-        File modelFile = rootPath.resolve("assets").resolve(modelLocation.getNamespace()).resolve(modelLocation.getPath()).toFile();
-        if (!modelFile.isFile()) {
-            return;
-        }
-        try (InputStream fileInputStream = Files.newInputStream(modelFile.toPath())) {
-            GeckoModelLoader.registerGeo(uid, fileInputStream);
-        }
-        // 加载贴图
-        registerFilePackTexture(rootPath, chairModelItem.getTexture());
-        // 加载动画
-        List<ResourceLocation> animation = chairModelItem.getAnimation();
-        if (animation == null || animation.isEmpty()) {
-            return;
-        }
-        AnimationFile animationData = new AnimationFile();
-        for (ResourceLocation animationPath : animation) {
-            if (animationPath.equals(GeckoModelLoader.DEFAULT_CHAIR_ANIMATION)) {
-                break;
-            }
-            File animationFile = rootPath.resolve("assets").resolve(animationPath.getNamespace()).resolve(animationPath.getPath()).toFile();
-            if (!animationFile.isFile()) {
-                continue;
-            }
-            try (InputStream fileInputStream = Files.newInputStream(animationFile.toPath())) {
-                GeckoModelLoader.mergeAnimationFile(fileInputStream, animationData);
-            }
-        }
-        GeckoModelLoader.registerChairAnimations(uid, animationData);
-        CHAIR_MODELS.putInfo(uid.toString(), chairModelItem);
-        // 打印日志
-        LOGGER.debug(MARKER, "Loaded model: {}", chairModelItem.getModel());
     }
 
 
@@ -298,11 +214,7 @@ public class CustomPackLoader {
                 registerZipPackTexture(zipFile.getName(), pack.getIcon());
             }
             for (MaidModelInfo maidModelItem : pack.getModelList()) {
-                if (maidModelItem.isGeckoModel()) {
-                    loadGeckoMaidModelElement(zipFile, maidModelItem);
-                } else {
-                    loadMaidModelElement(zipFile, maidModelItem);
-                }
+                loadMaidModelElement(zipFile, maidModelItem);
             }
             MAID_MODELS.addPack(pack);
         } catch (IOException e) {
@@ -319,7 +231,9 @@ public class CustomPackLoader {
         // 加载贴图
         registerZipPackTexture(zipFile.getName(), maidModelItem.getTexture());
         // 加载动画
-        @Nullable List<Object> animations = CustomJsAnimationManger.getCustomAnimation(zipFile, maidModelItem);
+        List<Object> animations = maidModelItem.isGeckoModel()
+                ? GeckoModelLoader.load(zipFile, maidModelItem.getAnimation(), false)
+                : CustomJsAnimationManger.getCustomAnimation(zipFile, maidModelItem);
         if (modelJson != null) {
             // 加载彩蛋，彩蛋不允许为空
             if (maidModelItem.getEasterEgg() != null && StringUtils.isNotBlank(maidModelItem.getEasterEgg().getTag())) {
@@ -330,86 +244,6 @@ public class CustomPackLoader {
             // 打印日志
             LOGGER.debug(MARKER, "Loaded model: {}", maidModelItem.getModel());
         }
-    }
-
-    private static void loadGeckoMaidModelElement(ZipFile zipFile, MaidModelInfo maidModelItem) throws IOException {
-        ResourceLocation uid = maidModelItem.getModelId();
-        // 尝试加载模型
-        ResourceLocation modelLocation = maidModelItem.getModel();
-        String path = String.format("assets/%s/%s", modelLocation.getNamespace(), modelLocation.getPath());
-        ZipEntry modelZipEntry = zipFile.getEntry(path);
-        if (modelZipEntry == null) {
-            return;
-        }
-        try (InputStream zipFileInputStream = zipFile.getInputStream(modelZipEntry)) {
-            GeckoModelLoader.registerGeo(uid, zipFileInputStream);
-        }
-        // 加载贴图
-        registerZipPackTexture(zipFile.getName(), maidModelItem.getTexture());
-        // 加载动画
-        List<ResourceLocation> animation = maidModelItem.getAnimation();
-        if (animation == null || animation.isEmpty()) {
-            return;
-        }
-        AnimationFile animationData = new AnimationFile();
-        for (ResourceLocation animationPath : animation) {
-            if (animationPath.equals(GeckoModelLoader.DEFAULT_MAID_ANIMATION)) {
-                break;
-            }
-            ZipEntry animationZipEntry = zipFile.getEntry(String.format("assets/%s/%s", animationPath.getNamespace(), animationPath.getPath()));
-            if (animationZipEntry == null) {
-                continue;
-            }
-            try (InputStream zipFileInputStream = zipFile.getInputStream(animationZipEntry)) {
-                GeckoModelLoader.mergeAnimationFile(zipFileInputStream, animationData);
-            }
-        }
-        GeckoModelLoader.registerMaidAnimations(uid, animationData);
-        if (maidModelItem.getEasterEgg() != null && StringUtils.isNotBlank(maidModelItem.getEasterEgg().getTag())) {
-            putMaidEasterEggData(maidModelItem, null, null);
-        } else {
-            MAID_MODELS.putInfo(uid.toString(), maidModelItem);
-        }
-        // 打印日志
-        LOGGER.debug(MARKER, "Loaded model: {}", maidModelItem.getModel());
-    }
-
-    private static void loadGeckoChairModelElement(ZipFile zipFile, ChairModelInfo chairModelItem) throws IOException {
-        ResourceLocation uid = chairModelItem.getModelId();
-        // 尝试加载模型
-        ResourceLocation modelLocation = chairModelItem.getModel();
-        String path = String.format("assets/%s/%s", modelLocation.getNamespace(), modelLocation.getPath());
-        ZipEntry modelZipEntry = zipFile.getEntry(path);
-        if (modelZipEntry == null) {
-            return;
-        }
-        try (InputStream zipFileInputStream = zipFile.getInputStream(modelZipEntry)) {
-            GeckoModelLoader.registerGeo(uid, zipFileInputStream);
-        }
-        // 加载贴图
-        registerZipPackTexture(zipFile.getName(), chairModelItem.getTexture());
-        // 加载动画
-        List<ResourceLocation> animation = chairModelItem.getAnimation();
-        if (animation == null || animation.isEmpty()) {
-            return;
-        }
-        AnimationFile animationData = new AnimationFile();
-        for (ResourceLocation animationPath : animation) {
-            if (animationPath.equals(GeckoModelLoader.DEFAULT_CHAIR_ANIMATION)) {
-                break;
-            }
-            ZipEntry animationZipEntry = zipFile.getEntry(String.format("assets/%s/%s", animationPath.getNamespace(), animationPath.getPath()));
-            if (animationZipEntry == null) {
-                continue;
-            }
-            try (InputStream zipFileInputStream = zipFile.getInputStream(animationZipEntry)) {
-                GeckoModelLoader.mergeAnimationFile(zipFileInputStream, animationData);
-            }
-        }
-        GeckoModelLoader.registerChairAnimations(uid, animationData);
-        CHAIR_MODELS.putInfo(uid.toString(), chairModelItem);
-        // 打印日志
-        LOGGER.debug(MARKER, "Loaded model: {}", chairModelItem.getModel());
     }
 
     @SuppressWarnings("all")
@@ -451,11 +285,7 @@ public class CustomPackLoader {
                 registerFilePackTexture(rootPath, pack.getIcon());
             }
             for (ChairModelInfo chairModelItem : pack.getModelList()) {
-                if (chairModelItem.isGeckoModel()) {
-                    loadGeckoChairModelElement(rootPath, chairModelItem);
-                } else {
-                    loadChairModelElement(rootPath, chairModelItem);
-                }
+                loadChairModelElement(rootPath, chairModelItem);
             }
             CHAIR_MODELS.addPack(pack);
         } catch (IOException ignore) {
@@ -472,7 +302,9 @@ public class CustomPackLoader {
         // 加载贴图
         registerFilePackTexture(rootPath, chairModelItem.getTexture());
         // 加载动画
-        @Nullable List<Object> animations = CustomJsAnimationManger.getCustomAnimation(rootPath, chairModelItem);
+        List<Object> animations = chairModelItem.isGeckoModel()
+                ? GeckoModelLoader.load(rootPath, chairModelItem.getAnimation(), true)
+                : CustomJsAnimationManger.getCustomAnimation(rootPath, chairModelItem);
         if (modelJson != null) {
             String id = chairModelItem.getModelId().toString();
             // 如果加载的模型不为空
@@ -504,11 +336,7 @@ public class CustomPackLoader {
                 registerZipPackTexture(zipFile.getName(), pack.getIcon());
             }
             for (ChairModelInfo chairModelItem : pack.getModelList()) {
-                if (chairModelItem.isGeckoModel()) {
-                    loadGeckoChairModelElement(zipFile, chairModelItem);
-                } else {
-                    loadChairModelElement(zipFile, chairModelItem);
-                }
+                loadChairModelElement(zipFile, chairModelItem);
             }
             CHAIR_MODELS.addPack(pack);
         } catch (IOException ignore) {
@@ -525,7 +353,9 @@ public class CustomPackLoader {
         // 加载贴图
         registerZipPackTexture(zipFile.getName(), chairModelItem.getTexture());
         // 加载动画
-        @Nullable List<Object> animations = CustomJsAnimationManger.getCustomAnimation(zipFile, chairModelItem);
+        List<Object> animations = chairModelItem.isGeckoModel()
+                ? GeckoModelLoader.load(zipFile, chairModelItem.getAnimation(), true)
+                : CustomJsAnimationManger.getCustomAnimation(zipFile, chairModelItem);
         if (modelJson != null) {
             String id = chairModelItem.getModelId().toString();
             // 如果加载的模型不为空
@@ -540,7 +370,7 @@ public class CustomPackLoader {
     }
 
     @Nullable
-    public static BedrockModel<Mob> loadMaidModel(Path rootPath, ResourceLocation modelLocation) {
+    public static BedrockModel<Mob> loadMaidModel(Path rootPath, Identifier modelLocation) {
         File file = rootPath.resolve("assets").resolve(modelLocation.getNamespace()).resolve(modelLocation.getPath()).toFile();
         if (!file.isFile()) {
             return null;
@@ -581,7 +411,7 @@ public class CustomPackLoader {
     }
 
     @Nullable
-    public static BedrockModel<Mob> loadMaidModel(ZipFile zipFile, ResourceLocation modelLocation) {
+    public static BedrockModel<Mob> loadMaidModel(ZipFile zipFile, Identifier modelLocation) {
         String path = String.format("assets/%s/%s", modelLocation.getNamespace(), modelLocation.getPath());
         ZipEntry entry = zipFile.getEntry(path);
         if (entry == null) {
@@ -623,7 +453,7 @@ public class CustomPackLoader {
     }
 
     @Nullable
-    public static BedrockModel<EntityChair> loadChairModel(Path rootPath, ResourceLocation modelLocation) {
+    public static BedrockModel<EntityChair> loadChairModel(Path rootPath, Identifier modelLocation) {
         File file = rootPath.resolve("assets").resolve(modelLocation.getNamespace()).resolve(modelLocation.getPath()).toFile();
         if (!file.isFile()) {
             return null;
@@ -664,7 +494,7 @@ public class CustomPackLoader {
     }
 
     @Nullable
-    public static BedrockModel<EntityChair> loadChairModel(ZipFile zipFile, ResourceLocation modelLocation) {
+    public static BedrockModel<EntityChair> loadChairModel(ZipFile zipFile, Identifier modelLocation) {
         String path = String.format("assets/%s/%s", modelLocation.getNamespace(), modelLocation.getPath());
         ZipEntry entry = zipFile.getEntry(path);
         if (entry == null) {
@@ -705,21 +535,21 @@ public class CustomPackLoader {
         return null;
     }
 
-    public static void registerFilePackTexture(Path rootPath, ResourceLocation texturePath) {
+    public static void registerFilePackTexture(Path rootPath, Identifier texturePath) {
         if (!TMP_REGISTER_TEXTURE.contains(texturePath)) {
             FilePackTexture filePackTexture = new FilePackTexture(rootPath, texturePath);
             if (filePackTexture.isExist()) {
-                Minecraft.getInstance().getTextureManager().register(texturePath, filePackTexture);
+                Minecraft.getInstance().execute(() -> Minecraft.getInstance().getTextureManager().registerAndLoad(texturePath, filePackTexture));
                 TMP_REGISTER_TEXTURE.add(texturePath);
             }
         }
     }
 
-    public static void registerZipPackTexture(String zipFilePath, ResourceLocation texturePath) {
+    public static void registerZipPackTexture(String zipFilePath, Identifier texturePath) {
         if (!TMP_REGISTER_TEXTURE.contains(texturePath)) {
             ZipPackTexture zipPackTexture = new ZipPackTexture(zipFilePath, texturePath);
             if (zipPackTexture.isExist()) {
-                Minecraft.getInstance().getTextureManager().register(texturePath, zipPackTexture);
+                Minecraft.getInstance().execute(() -> Minecraft.getInstance().getTextureManager().registerAndLoad(texturePath, zipPackTexture));
                 TMP_REGISTER_TEXTURE.add(texturePath);
             }
         }

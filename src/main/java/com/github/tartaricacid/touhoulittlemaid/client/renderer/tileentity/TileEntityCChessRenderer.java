@@ -9,32 +9,28 @@ import com.github.tartaricacid.touhoulittlemaid.client.resource.BedrockModelLoad
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityCChess;
 import com.github.tartaricacid.touhoulittlemaid.util.CChessUtil;
 import com.github.tartaricacid.touhoulittlemaid.util.RenderHelper;
+
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 
-public class TileEntityCChessRenderer implements BlockEntityRenderer<TileEntityCChess> {
-    private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/block/cchess.png");
-    private static final ResourceLocation PIECES_TEXTURE = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/block/cchess_pieces.png");
+public class TileEntityCChessRenderer implements MaidBlockRenderer<TileEntityCChess> {
+    private static final Identifier TEXTURE = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/block/cchess.png");
+    private static final Identifier PIECES_TEXTURE = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/block/cchess_pieces.png");
     private static final int TIPS_RENDER_DISTANCE = 16;
     private static final int PIECE_RENDER_DISTANCE = 24;
     private final Font font;
-    private final BlockEntityRenderDispatcher dispatcher;
     private final SimpleBedrockModel<Entity> chessModel;
     private final CChessPiecesModel[] chessPiecesModels;
     private final CChessPiecesModel selectedModels;
@@ -43,25 +39,25 @@ public class TileEntityCChessRenderer implements BlockEntityRenderer<TileEntityC
         chessModel = BedrockModelLoader.getModel(BedrockModelLoader.CCHESS);
         chessPiecesModels = CChessPiecesModel.initModel();
         selectedModels = CChessPiecesModel.getSelectedModel();
-        dispatcher = context.getBlockEntityRenderDispatcher();
-        font = context.getFont();
+
+        font = Minecraft.getInstance().font;
     }
 
     @Override
-    public void render(TileEntityCChess cchess, float pPartialTick, PoseStack poseStack, MultiBufferSource bufferIn, int combinedLightIn, int combinedOverlayIn) {
+    public void extract(TileEntityCChess cchess, float pPartialTick, PoseStack poseStack, Scene bufferIn, int combinedLightIn, int combinedOverlayIn) {
         Direction facing = cchess.getBlockState().getValue(BlockGomoku.FACING);
         this.renderChessboard(poseStack, bufferIn, combinedLightIn, combinedOverlayIn, facing);
         this.renderPiece(cchess, poseStack, bufferIn, combinedLightIn, combinedOverlayIn, facing);
         this.renderTipsText(cchess, poseStack, bufferIn, combinedLightIn);
     }
 
-    private void renderTipsText(TileEntityCChess chess, PoseStack poseStack, MultiBufferSource bufferIn, int combinedLightIn) {
+    private void renderTipsText(TileEntityCChess chess, PoseStack poseStack, Scene bufferIn, int combinedLightIn) {
         boolean showTips = chess.isCheckmate() || chess.isRepeat() || chess.isMoveNumberLimit();
         if (!showTips || !inRenderDistance(chess, TIPS_RENDER_DISTANCE)) {
             return;
         }
 
-        Camera camera = this.dispatcher.camera;
+        Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();
         MutableComponent loseTips = null;
         MutableComponent resetTips = Component.translatable("message.touhou_little_maid.cchess.reset").withStyle(ChatFormatting.UNDERLINE).withStyle(ChatFormatting.AQUA);
         MutableComponent roundText = Component.translatable("message.touhou_little_maid.gomoku.round", chess.getChessCounter()).withStyle(ChatFormatting.WHITE);
@@ -89,19 +85,18 @@ public class TileEntityCChessRenderer implements BlockEntityRenderer<TileEntityC
         float roundTipsWidth = (float) (-this.font.width(roundTips) / 2);
         poseStack.pushPose();
         poseStack.translate(0.5, 0.75, 0.5);
-        poseStack.mulPose(Axis.YN.rotationDegrees(180 + camera.getYRot()));
-        poseStack.mulPose(Axis.XN.rotationDegrees(camera.getXRot()));
+        poseStack.mulPose(Axis.YN.rotationDegrees(180 + camera.yRot()));
+        poseStack.mulPose(Axis.XN.rotationDegrees(camera.xRot()));
         poseStack.scale(0.03F, -0.03F, 0.03F);
-        this.font.drawInBatch(loseTips, loseTipsWidth, -10, 0xFFFFFF, true, poseStack.last().pose(), bufferIn, Font.DisplayMode.POLYGON_OFFSET, 0, combinedLightIn);
+        bufferIn.text(poseStack, loseTips, loseTipsWidth, -10, 0xFFFFFFFF, true);
         poseStack.scale(0.5F, 0.5F, 0.5F);
-        this.font.drawInBatch(roundTips, roundTipsWidth, -30, 0xFFFFFF, true, poseStack.last().pose(), bufferIn, Font.DisplayMode.POLYGON_OFFSET, 0, combinedLightIn);
-        this.font.drawInBatch(resetTips, resetTipsWidth, 0, 0xFFFFFF, true, poseStack.last().pose(), bufferIn, Font.DisplayMode.POLYGON_OFFSET, 0, combinedLightIn);
+        bufferIn.text(poseStack, roundTips, roundTipsWidth, -30, 0xFFFFFFFF, true);
+        bufferIn.text(poseStack, resetTips, resetTipsWidth, 0, 0xFFFFFFFF, true);
         poseStack.popPose();
     }
 
-    private void renderPiece(TileEntityCChess cchess, PoseStack poseStack, MultiBufferSource bufferIn, int combinedLightIn, int combinedOverlayIn, Direction facing) {
+    private void renderPiece(TileEntityCChess cchess, PoseStack poseStack, Scene bufferIn, int combinedLightIn, int combinedOverlayIn, Direction facing) {
         if (inRenderDistance(cchess, PIECE_RENDER_DISTANCE)) {
-            VertexConsumer piecesBuff = bufferIn.getBuffer(RenderType.entityCutoutNoCull(PIECES_TEXTURE));
             int selectX = Position.FILE_X(cchess.getSelectChessPoint());
             int selectY = Position.RANK_Y(cchess.getSelectChessPoint());
             byte[] data = cchess.getChessData().squares;
@@ -130,9 +125,9 @@ public class TileEntityCChessRenderer implements BlockEntityRenderer<TileEntityC
                     byte piecesIndex = data[Position.COORD_XY(x, y)];
                     if (CChessUtil.isRed(piecesIndex) || CChessUtil.isBlack(piecesIndex)) {
                         CChessPiecesModel chessPiecesModel = this.chessPiecesModels[piecesIndex];
-                        chessPiecesModel.renderToBuffer(poseStack, piecesBuff, combinedLightIn, combinedOverlayIn, 1.0F, 1.0F, 1.0F, 1.0F);
+                        bufferIn.model(chessPiecesModel, poseStack, PIECES_TEXTURE, false);
                         if (selectX == x && selectY == y) {
-                            selectedModels.renderToBuffer(poseStack, piecesBuff, combinedLightIn, combinedOverlayIn, 1.0F, 1.0F, 1.0F, 1.0F);
+                            bufferIn.model(selectedModels, poseStack, PIECES_TEXTURE, false);
                         }
                     }
                     poseStack.translate(0.304, 0, 0);
@@ -143,7 +138,7 @@ public class TileEntityCChessRenderer implements BlockEntityRenderer<TileEntityC
         }
     }
 
-    private void renderChessboard(PoseStack poseStack, MultiBufferSource bufferIn, int combinedLightIn, int combinedOverlayIn, Direction facing) {
+    private void renderChessboard(PoseStack poseStack, Scene bufferIn, int combinedLightIn, int combinedOverlayIn, Direction facing) {
         poseStack.pushPose();
         poseStack.translate(0.5, 1.5, 0.5);
         poseStack.mulPose(Axis.ZN.rotationDegrees(180));
@@ -151,18 +146,17 @@ public class TileEntityCChessRenderer implements BlockEntityRenderer<TileEntityC
         if (facing == Direction.SOUTH || facing == Direction.NORTH) {
             poseStack.mulPose(Axis.YN.rotationDegrees(180));
         }
-        VertexConsumer checkerBoardBuff = bufferIn.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
-        chessModel.renderToBuffer(poseStack, checkerBoardBuff, combinedLightIn, combinedOverlayIn);
+        bufferIn.model(chessModel, poseStack, TEXTURE, false);
         poseStack.popPose();
     }
 
     private boolean inRenderDistance(TileEntityCChess chess, int distance) {
         BlockPos pos = chess.getBlockPos();
-        return this.dispatcher.camera.getPosition().distanceToSqr(pos.getX(), pos.getY(), pos.getZ()) < distance * distance;
+        return Minecraft.getInstance().gameRenderer.getMainCamera().position().distanceToSqr(pos.getX(), pos.getY(), pos.getZ()) < distance * distance;
     }
 
     @Override
-    public boolean shouldRenderOffScreen(TileEntityCChess te) {
+    public boolean shouldRenderOffScreen() {
         return true;
     }
 

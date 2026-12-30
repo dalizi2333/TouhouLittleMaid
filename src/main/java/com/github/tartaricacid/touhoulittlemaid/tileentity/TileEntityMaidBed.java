@@ -1,6 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.tileentity;
 
 import com.github.tartaricacid.touhoulittlemaid.init.InitBlocks;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -12,11 +13,13 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
 import javax.annotation.Nullable;
 
 public class TileEntityMaidBed extends BlockEntity {
-    public static final BlockEntityType<TileEntityMaidBed> TYPE = BlockEntityType.Builder.of(TileEntityMaidBed::new, InitBlocks.MAID_BED.get()).build(null);
+    public static final BlockEntityType<TileEntityMaidBed> TYPE = new BlockEntityType<>(TileEntityMaidBed::new, InitBlocks.MAID_BED.get());
     private static final String COLOR_TAG = "BedColor";
     private DyeColor color = DyeColor.PINK;
 
@@ -30,15 +33,15 @@ public class TileEntityMaidBed extends BlockEntity {
     }
 
     @Override
-    public void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+    public void saveAdditional(ValueOutput output) {
         getPersistentData().putInt(COLOR_TAG, color.getId());
-        super.saveAdditional(tag, registries);
+        super.saveAdditional(output);
     }
 
     @Override
-    public void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
-        color = DyeColor.byId(getPersistentData().getInt(COLOR_TAG));
+    public void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        color = DyeColor.byId(getPersistentData().getIntOr(COLOR_TAG, 0));
     }
 
     @Override

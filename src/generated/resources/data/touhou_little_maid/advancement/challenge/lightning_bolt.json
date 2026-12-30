@@ -17,7 +17,6 @@
       "components": {
         "touhou_little_maid:recipe_id": "spawn_lightning_bolt"
       },
-      "count": 1,
       "id": "touhou_little_maid:entity_placeholder"
     },
     "title": {

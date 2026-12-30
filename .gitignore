@@ -26,7 +26,7 @@ eclipse
 runs
 run
 src/generated/resources/.cache
-src/test
+/logs/
 
 # Files from Forge MDK
 forge*changelog.txt

@@ -1,5 +1,11 @@
 package com.github.tartaricacid.touhoulittlemaid.item;
 
+import com.github.tartaricacid.touhoulittlemaid.util.MaidTagIO;
+
+import java.util.function.Consumer;
+
+import net.minecraft.world.item.component.TooltipDisplay;
+
 import com.github.tartaricacid.touhoulittlemaid.entity.backpack.data.TankBackpackData;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.init.InitDataComponent;
@@ -14,22 +20,19 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
-import org.jetbrains.annotations.Nullable;
 
-import java.util.List;
 import java.util.Optional;
 
 import static com.github.tartaricacid.touhoulittlemaid.init.InitDataComponent.TANK_BACKPACK_TAG;
 
 public class ItemTankBackpack extends ItemMaidBackpack {
+    public ItemTankBackpack(Item.Properties properties) {
+        super(properties);
+    }
+
     public static ItemStack getTankBackpack(HolderLookup.Provider provider, TankBackpackData data) {
         ItemStack backpack = InitItems.TANK_BACKPACK.get().getDefaultInstance();
-        CompoundTag tags = backpack.get(TANK_BACKPACK_TAG);
-        if (tags == null) {
-            tags = new CompoundTag();
-            backpack.set(InitDataComponent.TANK_BACKPACK_TAG, tags);
-        }
-        data.getTank().writeToNBT(provider, tags);
+        backpack.set(TANK_BACKPACK_TAG, MaidTagIO.save(provider, data.getTank()::serialize));
         return backpack;
     }
 
@@ -43,10 +46,10 @@ public class ItemTankBackpack extends ItemMaidBackpack {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, @Nullable Item.TooltipContext worldIn, List<Component> tooltip, TooltipFlag flagIn) {
+    public void appendHoverText(ItemStack stack, Item.TooltipContext worldIn, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flagIn) {
         CompoundTag nbt = stack.get(TANK_BACKPACK_TAG);
         if (nbt != null) {
-            CompoundTag compound = nbt.getCompound("Fluid");
+            CompoundTag compound = nbt.getCompoundOrEmpty("Fluid");
             if (compound.isEmpty() || worldIn == null) {
                 return;
             }
@@ -56,7 +59,7 @@ public class ItemTankBackpack extends ItemMaidBackpack {
             }
 
             MutableComponent fluidInfo;
-            Optional<FluidStack> fluid = FluidStack.parse(registries, compound);
+            Optional<FluidStack> fluid = MaidTagIO.input(registries, compound).read("Fluid", FluidStack.CODEC);
             if (fluid.isEmpty()) {
                 return;
             }
@@ -67,7 +70,7 @@ public class ItemTankBackpack extends ItemMaidBackpack {
                 fluidInfo = Component.translatable("tooltips.touhou_little_maid.tank_backpack.fluid",
                         fluidStack.getFluid().getFluidType().getDescription(), fluidStack.getAmount()).withStyle(ChatFormatting.GRAY);
             }
-            tooltip.add(fluidInfo);
+            tooltip.accept(fluidInfo);
         }
     }
 }

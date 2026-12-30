@@ -4,28 +4,28 @@ import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.init.InitItems;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemFoxScroll;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemServantBell;
-import com.github.tartaricacid.touhoulittlemaid.util.RenderHelper;
-import com.mojang.blaze3d.systems.RenderSystem;
+
 import net.minecraft.client.Minecraft;
+import net.minecraft.gizmos.Gizmos;
+import net.minecraft.gizmos.TextGizmo;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.event.ExtractLevelRenderStateEvent;
 
 import java.util.Optional;
 
-@OnlyIn(Dist.CLIENT)
-@EventBusSubscriber(modid = TouhouLittleMaid.MOD_ID, value = Dist.CLIENT)
+@EventBusSubscriber(modid = TouhouLittleMaid.AIC_ID, value = Dist.CLIENT)
 public class ScrollRenderEvent {
     @SubscribeEvent
-    public static void onRenderWorldLastEvent(RenderLevelStageEvent event) {
+    public static void onRenderWorldLastEvent(ExtractLevelRenderStateEvent event) {
         Minecraft mc = Minecraft.getInstance();
         Player player = mc.player;
-        if (RenderLevelStageEvent.Stage.AFTER_PARTICLES.equals(event.getStage()) && player != null) {
+        if (player == null) return;
+        try (var ignored = event.getLevelRenderer().collectPerFrameGizmos()) {
             Optional<ItemFoxScroll.TrackInfo> trackInfo = getInfo(player, player.getMainHandItem());
             if (trackInfo.isEmpty()) {
                 return;
@@ -33,7 +33,7 @@ public class ScrollRenderEvent {
             ItemFoxScroll.TrackInfo info = trackInfo.get();
             String dimension = info.dimension();
             Vec3 trackVec = new Vec3(info.position().getX(), info.position().getY(), info.position().getZ());
-            if (!dimension.equals(player.level.dimension().location().toString())) {
+            if (!dimension.equals(player.level.dimension().identifier().toString())) {
                 return;
             }
             Vec3 playerVec = player.position();
@@ -49,10 +49,10 @@ public class ScrollRenderEvent {
                 viewDistance = maxRenderDistance;
             }
             float scale = 0.02f * (((float) viewDistance + 4.0f) / 3.0f);
-            RenderSystem.disableDepthTest();
-            RenderSystem.depthMask(false);
-            RenderHelper.renderFloatingText(event.getPoseStack(), Math.round(actualDistance) + " m", trackVec, 0xff8800, scale, -17);
-            RenderHelper.renderFloatingText(event.getPoseStack(), "▼", trackVec, 0xff0000, scale * 1.2f, -5);
+            Gizmos.billboardText(Math.round(actualDistance) + " m", trackVec.add(0, 17 * scale, 0),
+                    TextGizmo.Style.forColorAndCentered(0xFFFF8800).withScale(scale * 10)).setAlwaysOnTop();
+            Gizmos.billboardText("▼", trackVec.add(0, 5 * scale, 0),
+                    TextGizmo.Style.forColorAndCentered(0xFFFF0000).withScale(scale * 12)).setAlwaysOnTop();
         }
     }
 

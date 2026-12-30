@@ -9,8 +9,7 @@ import com.github.tartaricacid.touhoulittlemaid.client.gui.entity.maid.ai.layout
 import com.github.tartaricacid.touhoulittlemaid.client.gui.entity.maid.ai.layout.TTSSiteFormLayout;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.resources.ResourceLocation;
-import org.apache.commons.lang3.StringUtils;
+import net.minecraft.resources.Identifier;
 
 import java.util.Map;
 
@@ -18,7 +17,7 @@ public final class TTSFishAudioSite implements TTSSite, SupportModelSelect {
     public static final String API_TYPE = TTSApiType.FISH_AUDIO.getName();
 
     private final String id;
-    private final ResourceLocation icon;
+    private final Identifier icon;
     private final Map<String, String> headers;
     private final Map<String, String> models;
 
@@ -26,7 +25,7 @@ public final class TTSFishAudioSite implements TTSSite, SupportModelSelect {
     private boolean enabled;
     private String secretKey;
 
-    public TTSFishAudioSite(String id, ResourceLocation icon, String url, boolean enabled,
+    public TTSFishAudioSite(String id, Identifier icon, String url, boolean enabled,
                             String secretKey, Map<String, String> headers, Map<String, String> models) {
         this.id = id;
         this.icon = icon;
@@ -58,7 +57,7 @@ public final class TTSFishAudioSite implements TTSSite, SupportModelSelect {
     }
 
     @Override
-    public ResourceLocation icon() {
+    public Identifier icon() {
         return icon;
     }
 
@@ -102,7 +101,7 @@ public final class TTSFishAudioSite implements TTSSite, SupportModelSelect {
     public static class Serializer implements SerializableSite<TTSFishAudioSite> {
         public static final Codec<TTSFishAudioSite> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.STRING.fieldOf(ID).forGetter(TTSFishAudioSite::id),
-                ResourceLocation.CODEC.fieldOf(ICON).forGetter(TTSFishAudioSite::icon),
+                Identifier.CODEC.fieldOf(ICON).forGetter(TTSFishAudioSite::icon),
                 Codec.STRING.fieldOf(URL).forGetter(TTSFishAudioSite::url),
                 Codec.BOOL.fieldOf(ENABLED).forGetter(TTSFishAudioSite::enabled),
                 Codec.STRING.fieldOf(SECRET_KEY).forGetter(TTSFishAudioSite::secretKey),
@@ -113,7 +112,7 @@ public final class TTSFishAudioSite implements TTSSite, SupportModelSelect {
         @Override
         public TTSFishAudioSite defaultSite() {
             return new TTSFishAudioSite(API_TYPE, SerializableSite.defaultIcon(API_TYPE),
-                    "https://api.fish.audio/v1/tts", false, StringUtils.EMPTY, Map.of(),
+                    "https://api.fish.audio/v1/tts", false, "", Map.of(),
                     Map.of("b2b2d0fa88ee44d789da28ebbd97421e", "Neuro-sama (EN)",
                             "4858e0be678c4449bf3a7646186edd42", "Nahida (EN)",
                             "1aacaeb1b840436391b835fd5513f4c4", "Furina (CN)",

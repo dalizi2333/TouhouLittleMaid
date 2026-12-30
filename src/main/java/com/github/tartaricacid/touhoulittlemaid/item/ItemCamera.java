@@ -1,5 +1,13 @@
 package com.github.tartaricacid.touhoulittlemaid.item;
 
+import net.minecraft.world.entity.EntitySpawnReason;
+
+import com.github.tartaricacid.touhoulittlemaid.util.MaidTagIO;
+
+import java.util.function.Consumer;
+
+import net.minecraft.world.item.component.TooltipDisplay;
+
 import com.github.tartaricacid.touhoulittlemaid.advancements.maid.TriggerType;
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidAndItemTransformEvent;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
@@ -13,7 +21,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -27,29 +34,28 @@ import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 
-import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
 public class ItemCamera extends Item {
     public static final String MAID_INFO = "MaidInfo";
 
-    public ItemCamera() {
-        super((new Properties()).stacksTo(1).durability(50));
+    public ItemCamera(Item.Properties properties) {
+        super(properties.stacksTo(1).durability(50));
     }
 
     @Override
-    public InteractionResultHolder<ItemStack> use(Level worldIn, Player playerIn, InteractionHand handIn) {
+    public InteractionResult use(Level worldIn, Player playerIn, InteractionHand handIn) {
         if (handIn == InteractionHand.MAIN_HAND) {
             int searchDistance = 8;
             ItemStack camera = playerIn.getItemInHand(handIn);
             Optional<EntityMaid> result = MaidRayTraceHelper.rayTraceMaid(playerIn, searchDistance);
             if (result.isPresent()) {
                 EntityMaid maid = result.get();
-                if (!worldIn.isClientSide && maid.isAlive() && maid.isOwnedBy(playerIn) && !maid.isSleeping()) {
+                if (!worldIn.isClientSide() && maid.isAlive() && maid.isOwnedBy(playerIn) && !maid.isSleeping()) {
                     spawnMaidPhoto(worldIn, maid, playerIn);
                     maid.discard();
-                    playerIn.getCooldowns().addCooldown(this, 20);
+                    playerIn.getCooldowns().addCooldown(this.getDefaultInstance(), 20);
                     camera.hurtAndBreak(1, playerIn, EquipmentSlot.MAINHAND);
                     if (playerIn instanceof ServerPlayer serverPlayer) {
                         InitTrigger.MAID_EVENT.get().trigger(serverPlayer, TriggerType.PHOTO_MAID);
@@ -57,7 +63,7 @@ public class ItemCamera extends Item {
                 }
                 maid.spawnExplosionParticle();
                 playerIn.playSound(InitSounds.CAMERA_USE.get(), 1.0f, 1.0f);
-                return InteractionResultHolder.sidedSuccess(camera, worldIn.isClientSide);
+                return InteractionResult.SUCCESS.heldItemTransformedTo(camera);
             }
         }
         return super.use(worldIn, playerIn, handIn);
@@ -66,12 +72,12 @@ public class ItemCamera extends Item {
     public static void spawnMaidPhoto(Level worldIn, CompoundTag data, Player playerIn) {
         ItemStack photo = InitItems.PHOTO.get().getDefaultInstance();
         CompoundTag maidTag = new CompoundTag();
-        Optional<Entity> optional = EntityType.create(data, worldIn);
+        Optional<Entity> optional = EntityType.create(MaidTagIO.input(worldIn.registryAccess(), data), worldIn, EntitySpawnReason.LOAD);
         if (optional.isEmpty() || !(optional.get() instanceof EntityMaid maid)) {
             return;
         }
         maid.setHomeModeEnable(false);
-        maid.saveWithoutId(maidTag);
+        maidTag.merge(MaidTagIO.save(maid.registryAccess(), maid::saveWithoutId));
         maidTag.putString("id", Objects.requireNonNull(BuiltInRegistries.ENTITY_TYPE.getKey(InitEntities.MAID.get())).toString());
 
         var event = new MaidAndItemTransformEvent.ToItem(maid, photo, maidTag);
@@ -85,7 +91,7 @@ public class ItemCamera extends Item {
         ItemStack photo = InitItems.PHOTO.get().getDefaultInstance();
         CompoundTag maidTag = new CompoundTag();
         maid.setHomeModeEnable(false);
-        maid.saveWithoutId(maidTag);
+        maidTag.merge(MaidTagIO.save(maid.registryAccess(), maid::saveWithoutId));
         maidTag.putString("id", Objects.requireNonNull(BuiltInRegistries.ENTITY_TYPE.getKey(InitEntities.MAID.get())).toString());
 
         var event = new MaidAndItemTransformEvent.ToItem(maid, photo, maidTag);
@@ -106,7 +112,7 @@ public class ItemCamera extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack itemStack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag tooltipFlag) {
-        tooltip.add(Component.translatable("tooltips.touhou_little_maid.camera.desc").withStyle(ChatFormatting.DARK_GREEN));
+    public void appendHoverText(ItemStack itemStack, Item.TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag tooltipFlag) {
+        tooltip.accept(Component.translatable("tooltips.touhou_little_maid.camera.desc").withStyle(ChatFormatting.DARK_GREEN));
     }
 }

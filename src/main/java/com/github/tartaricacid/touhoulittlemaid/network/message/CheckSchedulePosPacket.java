@@ -8,8 +8,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jetbrains.annotations.NotNull;
 
@@ -25,18 +23,19 @@ public record CheckSchedulePosPacket(String tips) implements CustomPacketPayload
 
     public static void handle(CheckSchedulePosPacket message, IPayloadContext context) {
         if (context.flow().isClientbound()) {
-            context.enqueueWork(() -> onHandle(message));
+            context.enqueueWork(() -> Client.onHandle(message));
         }
     }
 
-    @OnlyIn(Dist.CLIENT)
-    private static void onHandle(CheckSchedulePosPacket message) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null) {
-            return;
-        }
-        if (mc.screen instanceof AbstractMaidContainerGui<?> parent) {
-            mc.setScreen(new CheckSchedulePosGui(parent, Component.translatable(message.tips)));
+    private static final class Client {
+        private static void onHandle(CheckSchedulePosPacket message) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player == null) {
+                return;
+            }
+            if (mc.screen instanceof AbstractMaidContainerGui<?> parent) {
+                mc.setScreen(new CheckSchedulePosGui(parent, Component.translatable(message.tips)));
+            }
         }
     }
 

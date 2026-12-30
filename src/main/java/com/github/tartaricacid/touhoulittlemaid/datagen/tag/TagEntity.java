@@ -6,11 +6,10 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.PackOutput;
 import net.minecraft.data.tags.EntityTypeTagsProvider;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EntityType;
-import net.neoforged.neoforge.common.data.ExistingFileHelper;
 
 import java.util.concurrent.CompletableFuture;
 
@@ -27,25 +26,25 @@ public class TagEntity extends EntityTypeTagsProvider {
      */
     public static TagKey<EntityType<?>> MAID_VEHICLE_ROTATE_BLOCKLIST = createTagKey("maid_vehicle_rotate_blocklist");
 
-    public static TagKey<EntityType<?>> CARRYON_ENTITY_BLACKLIST = createTagKey(ResourceLocation.parse("carryon:entity_blacklist"));
+    public static TagKey<EntityType<?>> CARRYON_ENTITY_BLACKLIST = createTagKey(Identifier.parse("carryon:entity_blacklist"));
 
     /**
      * 冰与火的石化效果免疫标签
      */
     public static final TagKey<EntityType<?>> IMMUNE_TO_GORGON_STONE = createTagKey(
-            ResourceLocation.parse("iceandfire:immune_to_gorgon_stone")
+            Identifier.parse("iceandfire:immune_to_gorgon_stone")
     );
 
 
-    public TagEntity(PackOutput output, CompletableFuture<HolderLookup.Provider> lookupProvider, ExistingFileHelper existingFileHelper) {
-        super(output, lookupProvider, TouhouLittleMaid.MOD_ID, existingFileHelper);
+    public TagEntity(PackOutput output, CompletableFuture<HolderLookup.Provider> lookupProvider) {
+        super(output, lookupProvider, TouhouLittleMaid.MOD_ID);
     }
 
     private static TagKey<EntityType<?>> createTagKey(String name) {
-        return TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, name));
+        return TagKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, name));
     }
 
-    private static TagKey<EntityType<?>> createTagKey(ResourceLocation id) {
+    private static TagKey<EntityType<?>> createTagKey(Identifier id) {
         return TagKey.create(Registries.ENTITY_TYPE, id);
     }
 
@@ -56,17 +55,16 @@ public class TagEntity extends EntityTypeTagsProvider {
         tag(EntityTypeTags.FREEZE_IMMUNE_ENTITY_TYPES).add(InitEntities.FAIRY.get());
         tag(EntityTypeTags.FALL_DAMAGE_IMMUNE).add(InitEntities.FAIRY.get());
 
-        tag(MAID_FAIRY_ATTACK_GOAL).add(EntityType.IRON_GOLEM)
-                .addOptional(id("guardvillagers:guard"))
-                .addOptional(id("earthtojavamobs:furnace_golem"))
-                .addOptional(id("earthmobsmod:furnace_golem"))
-                .addOptional(id("mutantmonsters:mutant_snow_golem"))
-                .addOptional(id("alexscaves:gingerbread_man"))
-                .addOptional(id("alexsmobs:bunfungus"));
+        tag(MAID_FAIRY_ATTACK_GOAL).add(EntityType.IRON_GOLEM);
+        getOrCreateRawBuilder(MAID_FAIRY_ATTACK_GOAL).addOptionalElement(id("guardvillagers:guard"))
+                .addOptionalElement(id("earthtojavamobs:furnace_golem"))
+                .addOptionalElement(id("earthmobsmod:furnace_golem"))
+                .addOptionalElement(id("mutantmonsters:mutant_snow_golem"))
+                .addOptionalElement(id("alexscaves:gingerbread_man"))
+                .addOptionalElement(id("alexsmobs:bunfungus"));
 
-        tag(MAID_VEHICLE_ROTATE_BLOCKLIST)
-                .addOptional(id("create:carriage_contraption"))
-                .addOptional(id("create:seat"));
+        getOrCreateRawBuilder(MAID_VEHICLE_ROTATE_BLOCKLIST).addOptionalElement(id("create:carriage_contraption"))
+                .addOptionalElement(id("create:seat"));
 
         tag(CARRYON_ENTITY_BLACKLIST).add(
                 InitEntities.TOMBSTONE.get(),
@@ -77,7 +75,7 @@ public class TagEntity extends EntityTypeTagsProvider {
         tag(IMMUNE_TO_GORGON_STONE).add(InitEntities.MAID.get());
     }
 
-    private ResourceLocation id(String name) {
-        return ResourceLocation.parse(name);
+    private Identifier id(String name) {
+        return Identifier.parse(name);
     }
 }

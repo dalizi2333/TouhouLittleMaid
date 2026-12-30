@@ -1,35 +1,41 @@
 package com.github.tartaricacid.touhoulittlemaid.client.resource.pojo;
 
+import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
-import javax.annotation.Nullable;
 import java.util.List;
+import javax.annotation.Nullable;
 
 public interface IModelInfo {
-    static ResourceLocation createCacheIconId(ResourceLocation modelId) {
-        String namespace = modelId.getNamespace();
-        String path = modelId.getPath();
-        return ResourceLocation.fromNamespaceAndPath(namespace, path + "/cache");
+    // 服务端也要解析模型包元数据。这里只生成标识，不初始化客户端动画库。
+    static Identifier defaultAnimation(String name) {
+        return Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "animation/" + name + ".animation.json");
     }
 
-    ResourceLocation getModelId();
+    static Identifier createCacheIconId(Identifier modelId) {
+        String namespace = modelId.getNamespace();
+        String path = modelId.getPath();
+        return Identifier.fromNamespaceAndPath(namespace, path + "/cache");
+    }
 
-    ResourceLocation getCacheIconId();
+    Identifier getModelId();
+
+    Identifier getCacheIconId();
 
     String getName();
 
-    ResourceLocation getModel();
+    Identifier getModel();
 
     boolean isGeckoModel();
 
     @Nullable
-    List<ResourceLocation> getAnimation();
+    List<Identifier> getAnimation();
 
-    ResourceLocation getTexture();
+    Identifier getTexture();
 
     @Nullable
-    List<ResourceLocation> getExtraTextures();
+    List<Identifier> getExtraTextures();
 
     List<String> getDescription();
 
@@ -37,5 +43,5 @@ public interface IModelInfo {
 
     <T extends IModelInfo> T decorate();
 
-    <T extends IModelInfo> T extra(ResourceLocation newModelId, ResourceLocation texture);
+    <T extends IModelInfo> T extra(Identifier newModelId, Identifier texture);
 }

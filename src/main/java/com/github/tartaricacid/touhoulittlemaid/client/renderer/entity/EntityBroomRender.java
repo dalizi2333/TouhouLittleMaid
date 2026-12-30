@@ -1,29 +1,29 @@
 package com.github.tartaricacid.touhoulittlemaid.client.renderer.entity;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
-import com.github.tartaricacid.touhoulittlemaid.client.model.BroomModel;
+import com.github.tartaricacid.touhoulittlemaid.client.renderer.MaidGeometry;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.BedrockModelLoader;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroom;
+
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.entity.LivingEntityRenderer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import static com.github.tartaricacid.touhoulittlemaid.client.resource.BedrockModelLoader.BROOM;
 
-public class EntityBroomRender extends LivingEntityRenderer<EntityBroom, BroomModel> {
-    private static final ResourceLocation BROOM_TEXTURE = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/broom.png");
-
+public class EntityBroomRender extends BedrockLivingRenderer<EntityBroom> {
     public EntityBroomRender(EntityRendererProvider.Context context) {
-        super(context, (BroomModel) BedrockModelLoader.<EntityBroom>getModel(BROOM), 0.5f);
+        super(context, 0.5F);
     }
 
     @Override
-    protected boolean shouldShowName(EntityBroom entity) {
-        return super.shouldShowName(entity) && (entity.shouldShowName() || entity.hasCustomName() && entity == this.entityRenderDispatcher.crosshairPickEntity);
-    }
-
-    @Override
-    public ResourceLocation getTextureLocation(EntityBroom entityBroom) {
-        return BROOM_TEXTURE;
+    public void extractRenderState(EntityBroom entity, State state, float partialTick) {
+        super.extractRenderState(entity, state, partialTick);
+        Identifier id = BedrockModelLoader.BROOM;
+        state.texture = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/entity/broom.png");
+        var body = BedrockModelLoader.<EntityBroom>getModel(id);
+        if (body != null) {
+            state.body = MaidGeometry.extract(body, () -> body.setupAnim(entity, state.walkAnimationPos,
+                    state.walkAnimationSpeed, state.ageInTicks, state.yRot, state.xRot));
+        }
     }
 }

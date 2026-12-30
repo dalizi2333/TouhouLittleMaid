@@ -2,27 +2,32 @@ package com.github.tartaricacid.touhoulittlemaid.tileentity;
 
 import com.github.tartaricacid.touhoulittlemaid.init.InitBlocks;
 import com.github.tartaricacid.touhoulittlemaid.inventory.handler.AltarItemHandler;
+import com.github.tartaricacid.touhoulittlemaid.util.MaidTagIO;
 import com.github.tartaricacid.touhoulittlemaid.util.PosListData;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.neoforge.items.ItemStackHandler;
 
 import javax.annotation.Nullable;
 
 public class TileEntityAltar extends BlockEntity {
-    public static final BlockEntityType<TileEntityAltar> TYPE = BlockEntityType.Builder.of(TileEntityAltar::new, InitBlocks.ALTAR.get()).build(null);
+    public static final BlockEntityType<TileEntityAltar> TYPE = new BlockEntityType<>(TileEntityAltar::new, InitBlocks.ALTAR.get());
     private static final String STORAGE_ITEM = "StorageItem";
     private static final String IS_RENDER = "IsRender";
     private static final String CAN_PLACE_ITEM = "CanPlaceItem";
@@ -54,27 +59,27 @@ public class TileEntityAltar extends BlockEntity {
     }
 
     @Override
-    public void saveAdditional(CompoundTag pTag, HolderLookup.Provider pRegistries) {
+    public void saveAdditional(ValueOutput output) {
         getPersistentData().putBoolean(IS_RENDER, isRender);
         getPersistentData().putBoolean(CAN_PLACE_ITEM, canPlaceItem);
         getPersistentData().putInt(STORAGE_STATE_ID, Block.getId(storageState));
-        getPersistentData().put(STORAGE_ITEM, handler.serializeNBT(pRegistries));
+        getPersistentData().put(STORAGE_ITEM, MaidTagIO.save(level != null ? level.registryAccess() : RegistryAccess.EMPTY, handler::serialize));
         getPersistentData().putString(DIRECTION, direction.getSerializedName());
         getPersistentData().put(STORAGE_BLOCK_LIST, blockPosList.serialize());
         getPersistentData().put(CAN_PLACE_ITEM_POS_LIST, canPlaceItemPosList.serialize());
-        super.saveAdditional(pTag, pRegistries);
+        super.saveAdditional(output);
     }
 
     @Override
-    public void loadAdditional(CompoundTag pTag, HolderLookup.Provider pRegistries) {
-        super.loadAdditional(pTag, pRegistries);
-        isRender = getPersistentData().getBoolean(IS_RENDER);
-        canPlaceItem = getPersistentData().getBoolean(CAN_PLACE_ITEM);
-        storageState = Block.stateById(getPersistentData().getInt(STORAGE_STATE_ID));
-        handler.deserializeNBT(pRegistries, getPersistentData().getCompound(STORAGE_ITEM));
-        direction = Direction.byName(getPersistentData().getString(DIRECTION));
-        blockPosList.deserialize(getPersistentData().getList(STORAGE_BLOCK_LIST, Tag.TAG_INT_ARRAY));
-        canPlaceItemPosList.deserialize(getPersistentData().getList(CAN_PLACE_ITEM_POS_LIST, Tag.TAG_INT_ARRAY));
+    public void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        isRender = getPersistentData().getBooleanOr(IS_RENDER, false);
+        canPlaceItem = getPersistentData().getBooleanOr(CAN_PLACE_ITEM, false);
+        storageState = Block.stateById(getPersistentData().getIntOr(STORAGE_STATE_ID, 0));
+        handler.deserialize(MaidTagIO.input(input.lookup(), getPersistentData().getCompoundOrEmpty(STORAGE_ITEM)));
+        direction = Direction.byName(getPersistentData().getStringOr(DIRECTION, ""));
+        blockPosList.deserialize(getPersistentData().getListOrEmpty(STORAGE_BLOCK_LIST));
+        canPlaceItemPosList.deserialize(getPersistentData().getListOrEmpty(CAN_PLACE_ITEM_POS_LIST));
     }
 
     public BlockPos getWorldPosition() {
@@ -129,5 +134,17 @@ public class TileEntityAltar extends BlockEntity {
 
     public Direction getDirection() {
         return direction;
+    }
+
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        super.preRemoveSideEffects(pos, state);
+        if (!(level instanceof ServerLevel world)) {
+            return;
+        }
+        ItemStack stack = handler.getStackInSlot(0);
+        if (!stack.isEmpty()) {
+            Block.popResource(world, pos.above(), stack);
+        }
     }
 }

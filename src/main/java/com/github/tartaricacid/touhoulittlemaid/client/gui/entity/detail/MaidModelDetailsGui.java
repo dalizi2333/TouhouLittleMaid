@@ -2,14 +2,14 @@ package com.github.tartaricacid.touhoulittlemaid.client.gui.entity.detail;
 
 import com.github.tartaricacid.touhoulittlemaid.client.gui.entity.cache.CacheIconManager;
 import com.github.tartaricacid.touhoulittlemaid.client.gui.widget.button.ModelDetailsButton;
+import com.github.tartaricacid.touhoulittlemaid.client.model.DebugFloorModel;
+import com.github.tartaricacid.touhoulittlemaid.client.renderer.MaidPreview;
 import com.github.tartaricacid.touhoulittlemaid.client.resource.pojo.MaidModelInfo;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityChair;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.init.InitEntities;
-import com.mojang.blaze3d.vertex.PoseStack;
+
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -22,7 +22,7 @@ public class MaidModelDetailsGui extends AbstractModelDetailsGui<EntityMaid, Mai
     private volatile boolean isEnableWalk = false;
 
     public MaidModelDetailsGui(EntityMaid sourceEntity, MaidModelInfo modelInfo) {
-        super(sourceEntity, InitEntities.MAID.get().create(sourceEntity.level()), modelInfo);
+        super(sourceEntity, InitEntities.MAID.get().create(sourceEntity.level(), net.minecraft.world.entity.EntitySpawnReason.LOAD), modelInfo);
         this.guiEntity.setModelId(modelInfo.getModelId().toString());
         this.guiEntity.setOnGround(true);
         this.guiEntity.yHeadRot = 0;
@@ -32,7 +32,7 @@ public class MaidModelDetailsGui extends AbstractModelDetailsGui<EntityMaid, Mai
 
     private void initChair() {
         if (Minecraft.getInstance().level != null) {
-            this.chair = InitEntities.CHAIR.get().create(Minecraft.getInstance().level);
+            this.chair = InitEntities.CHAIR.get().create(Minecraft.getInstance().level, net.minecraft.world.entity.EntitySpawnReason.LOAD);
             if (this.chair != null) {
                 this.chair.setModelId("touhou_little_maid:low_stool");
             }
@@ -85,19 +85,18 @@ public class MaidModelDetailsGui extends AbstractModelDetailsGui<EntityMaid, Mai
         // For entity walk
         // Update walk speed
         float speed = isEnableWalk ? 0.5f : 0;
-        guiEntity.walkAnimation.update(speed, 0.4f);
+        guiEntity.walkAnimation.update(speed, 0.4f, 1.0f);
     }
 
     @Override
-    protected void renderExtraEntity(EntityRenderDispatcher manager, PoseStack matrix, MultiBufferSource.BufferSource bufferIn) {
-        if (guiEntity.isPassenger() && chair != null) {
-            manager.render(chair, 0, -0.95, 0, 0, 1, matrix, bufferIn, 0xf000f0);
-        }
+    protected MaidPreview extractPreview(DebugFloorModel floor, float partialTick) {
+        var companion = guiEntity.isPassenger() && chair != null ? MaidPreview.extract(chair, partialTick) : null;
+        return new MaidPreview(floor, companion, -0.45);
     }
 
     private void applyRideButtonLogic(boolean isStateTriggered) {
         if (isStateTriggered && chair != null) {
-            guiEntity.startRiding(chair, true);
+            guiEntity.startRiding(chair, true, false);
         } else {
             guiEntity.removeVehicle();
         }

@@ -15,8 +15,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import java.util.Objects;
@@ -63,27 +61,28 @@ public record SyncMaidAIDataPacket(int entityId, CompoundTag configData, int cur
 
     public static void handle(SyncMaidAIDataPacket message, IPayloadContext context) {
         if (context.flow().isClientbound()) {
-            context.enqueueWork(() -> handle(message));
+            context.enqueueWork(() -> Client.handle(message));
         }
     }
 
-    @OnlyIn(Dist.CLIENT)
-    private static void handle(SyncMaidAIDataPacket message) {
-        ClientLevel level = Minecraft.getInstance().level;
-        LocalPlayer player = Minecraft.getInstance().player;
-        if (level == null || player == null) {
-            Minecraft.getInstance().setScreen(null);
-            return;
-        }
-        Entity entity = level.getEntity(message.entityId);
-        if (entity instanceof EntityMaid maid) {
-            maid.getAiChatManager().readFromTag(message.configData);
+    private static final class Client {
+        private static void handle(SyncMaidAIDataPacket message) {
+            ClientLevel level = Minecraft.getInstance().level;
+            LocalPlayer player = Minecraft.getInstance().player;
+            if (level == null || player == null) {
+                Minecraft.getInstance().setScreen(null);
+                return;
+            }
+            Entity entity = level.getEntity(message.entityId);
+            if (entity instanceof EntityMaid maid) {
+                maid.getAiChatManager().readFromTag(message.configData);
 
-            AIChatScreen chatScreen = new AIChatScreen(maid);
-            chatScreen.updateTokens(message.currentTokens, message.maxTokens);
-            Minecraft.getInstance().setScreen(chatScreen);
-        } else {
-            Minecraft.getInstance().setScreen(null);
+                AIChatScreen chatScreen = new AIChatScreen(maid);
+                chatScreen.updateTokens(message.currentTokens, message.maxTokens);
+                Minecraft.getInstance().setScreen(chatScreen);
+            } else {
+                Minecraft.getInstance().setScreen(null);
+            }
         }
     }
 }

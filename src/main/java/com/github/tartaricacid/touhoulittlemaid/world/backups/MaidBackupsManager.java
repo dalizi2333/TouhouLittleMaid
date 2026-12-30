@@ -2,6 +2,9 @@ package com.github.tartaricacid.touhoulittlemaid.world.backups;
 
 import com.github.tartaricacid.touhoulittlemaid.config.ServerConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.util.MaidOwnership;
+import com.github.tartaricacid.touhoulittlemaid.util.MaidTagIO;
+
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
 import net.minecraft.core.BlockPos;
@@ -13,7 +16,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.level.storage.TagValueOutput;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -76,7 +83,7 @@ public final class MaidBackupsManager {
      * @param maid   要备份的女仆实体
      */
     public static void save(@NotNull MinecraftServer server, @NotNull EntityMaid maid) {
-        UUID ownerId = maid.getOwnerUUID();
+        UUID ownerId = MaidOwnership.ownerId(maid);
         if (ownerId == null) {
             return;
         }
@@ -102,7 +109,7 @@ public final class MaidBackupsManager {
      */
     public static CompoundTag getMaidIndex(ServerPlayer player) {
         UUID ownerId = player.getUUID();
-        MinecraftServer server = player.getServer();
+        MinecraftServer server = player.level().getServer();
         if (server == null) {
             return new CompoundTag();
         }
@@ -111,7 +118,7 @@ public final class MaidBackupsManager {
             LOGGER.error("Cannot access overworld for maid index retrieval: {}", ownerId);
             return new CompoundTag();
         }
-        Path ownerFolder = overWorld.getDataStorage().dataFolder.toPath()
+        Path ownerFolder = dataFolder(overWorld)
                 .resolve(BACKUPS_FOLDER_NAME)
                 .resolve(ownerId.toString());
         File indexFile = ownerFolder.resolve(INDEX_FILE_NAME).toFile();
@@ -127,8 +134,9 @@ public final class MaidBackupsManager {
             Path saveFolder = buildBackupFolderPath(maid, overWorld, ownerId);
             String saveFileName = generateBackupFileName();
 
-            CompoundTag entityData = new CompoundTag();
-            boolean saveResult = maid.saveAsPassenger(entityData);
+            TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, maid.registryAccess());
+            boolean saveResult = maid.saveAsPassenger(output);
+            CompoundTag entityData = output.buildResult();
 
             if (!saveResult) {
                 LOGGER.warn("Failed to serialize maid data for backup: {}", maid.getStringUUID());
@@ -150,9 +158,9 @@ public final class MaidBackupsManager {
     @NotNull
     private static CompoundTag createIndexData(@NotNull EntityMaid maid) {
         CompoundTag indexData = new CompoundTag();
-        indexData.putString("Name", Component.Serializer.toJson(maid.getName(), maid.level.registryAccess()));
-        indexData.putString("Dimension", maid.level.dimension().location().toString());
-        indexData.put("Pos", NbtUtils.writeBlockPos(maid.blockPosition()));
+        indexData.putString("Name", MaidTagIO.toJson(maid.getName(), maid.level.registryAccess()));
+        indexData.putString("Dimension", maid.level.dimension().identifier().toString());
+        indexData.store("Pos", BlockPos.CODEC, maid.blockPosition());
         indexData.putLong("Timestamp", System.currentTimeMillis());
         return indexData;
     }
@@ -160,13 +168,13 @@ public final class MaidBackupsManager {
     public static Map<UUID, IndexData> getMaidIndexMap(ServerPlayer player) {
         CompoundTag indexTag = getMaidIndex(player);
         Map<UUID, IndexData> map = Maps.newHashMap();
-        for (String s : indexTag.getAllKeys()) {
-            CompoundTag maidTag = indexTag.getCompound(s);
+        for (String s : indexTag.keySet()) {
+            CompoundTag maidTag = indexTag.getCompoundOrEmpty(s);
             UUID maidUuid = UUID.fromString(s);
-            Component name = Component.Serializer.fromJson(maidTag.getString("Name"), player.level.registryAccess());
-            BlockPos pos = NbtUtils.readBlockPos(maidTag, "Pos").orElse(BlockPos.ZERO);
-            String dimension = maidTag.getString("Dimension");
-            long timestamp = maidTag.getLong("Timestamp");
+            Component name = MaidTagIO.fromJson(maidTag.getStringOr("Name", ""), player.level.registryAccess());
+            BlockPos pos = maidTag.read("Pos", BlockPos.CODEC).orElse(BlockPos.ZERO);
+            String dimension = maidTag.getStringOr("Dimension", "");
+            long timestamp = maidTag.getLongOr("Timestamp", 0L);
             map.put(maidUuid, new IndexData(name, pos, dimension, timestamp));
         }
         return map;
@@ -174,7 +182,7 @@ public final class MaidBackupsManager {
 
     public static List<String> getMaidBackupFiles(ServerPlayer player, UUID maidUuid) {
         List<String> backupFiles = Lists.newArrayList();
-        Path folderPath = player.serverLevel().getDataStorage().dataFolder.toPath()
+        Path folderPath = dataFolder(player.level().getServer().overworld())
                 .resolve(BACKUPS_FOLDER_NAME)
                 .resolve(player.getUUID().toString())
                 .resolve(maidUuid.toString());
@@ -193,7 +201,7 @@ public final class MaidBackupsManager {
     }
 
     public static CompoundTag getMaidBackFile(ServerPlayer player, UUID maidUuid, String fileName) {
-        Path filePath = player.serverLevel().getDataStorage().dataFolder.toPath()
+        Path filePath = dataFolder(player.level().getServer().overworld())
                 .resolve(BACKUPS_FOLDER_NAME)
                 .resolve(player.getUUID().toString())
                 .resolve(maidUuid.toString())
@@ -343,7 +351,7 @@ public final class MaidBackupsManager {
      */
     @NotNull
     private static Path buildBackupFolderPath(@NotNull EntityMaid maid, @NotNull ServerLevel level, @NotNull UUID ownerId) {
-        return level.getDataStorage().dataFolder.toPath()
+        return dataFolder(level)
                 .resolve(BACKUPS_FOLDER_NAME)
                 .resolve(ownerId.toString())
                 .resolve(maid.getStringUUID());
@@ -373,5 +381,10 @@ public final class MaidBackupsManager {
             CompoundTag entityData,
             CompoundTag indexData,
             String maidUuid) {
+    }
+
+    private static Path dataFolder(ServerLevel level) {
+        Path world = level.getServer().getWorldPath(LevelResource.ROOT);
+        return DimensionType.getStorageFolder(level.dimension(), world).resolve("data");
     }
 }

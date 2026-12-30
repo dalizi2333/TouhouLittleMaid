@@ -1,7 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.passive;
 
+import net.minecraft.nbt.ByteTag;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.util.Mth;
@@ -62,40 +62,40 @@ public class MaidConfigManager {
     }
 
     void readAdditionalSaveData(CompoundTag compound) {
-        if (compound.contains(PICKUP_TAG, Tag.TAG_BYTE)) {
-            setPickup(compound.getBoolean(PICKUP_TAG));
+        if ((compound.get(PICKUP_TAG) instanceof ByteTag)) {
+            setPickup(compound.getBooleanOr(PICKUP_TAG, false));
         }
-        if (compound.contains(HOME_TAG, Tag.TAG_BYTE)) {
-            setHomeModeEnable(compound.getBoolean(HOME_TAG));
+        if ((compound.get(HOME_TAG) instanceof ByteTag)) {
+            setHomeModeEnable(compound.getBooleanOr(HOME_TAG, false));
         }
-        if (compound.contains(RIDEABLE_TAG, Tag.TAG_BYTE)) {
-            setRideable(compound.getBoolean(RIDEABLE_TAG));
+        if ((compound.get(RIDEABLE_TAG) instanceof ByteTag)) {
+            setRideable(compound.getBooleanOr(RIDEABLE_TAG, false));
         }
-        if (compound.contains(MAID_SUB_CONFIG_TAG, Tag.TAG_COMPOUND)) {
-            CompoundTag maidSubConfig = compound.getCompound(MAID_SUB_CONFIG_TAG);
+        if ((compound.get(MAID_SUB_CONFIG_TAG) instanceof CompoundTag)) {
+            CompoundTag maidSubConfig = compound.getCompoundOrEmpty(MAID_SUB_CONFIG_TAG);
             if (maidSubConfig.contains(BACKPACK_SHOW_TAG)) {
-                setShowBackpack(maidSubConfig.getBoolean(BACKPACK_SHOW_TAG));
+                setShowBackpack(maidSubConfig.getBooleanOr(BACKPACK_SHOW_TAG, false));
             }
             if (maidSubConfig.contains(BACK_ITEM_SHOW_TAG)) {
-                setShowBackItem(maidSubConfig.getBoolean(BACK_ITEM_SHOW_TAG));
+                setShowBackItem(maidSubConfig.getBooleanOr(BACK_ITEM_SHOW_TAG, false));
             }
             if (maidSubConfig.contains(CHATBUBBLE_SHOW_TAG)) {
-                setChatBubbleShow(maidSubConfig.getBoolean(CHATBUBBLE_SHOW_TAG));
+                setChatBubbleShow(maidSubConfig.getBooleanOr(CHATBUBBLE_SHOW_TAG, false));
             }
             if (maidSubConfig.contains(SOUND_FREQ_TAG)) {
-                setSoundFreq(maidSubConfig.getFloat(SOUND_FREQ_TAG));
+                setSoundFreq(maidSubConfig.getFloatOr(SOUND_FREQ_TAG, 0F));
             }
             if (maidSubConfig.contains(PICKUP_TYPE_TAG)) {
-                setPickupType(PickType.values()[maidSubConfig.getInt(PICKUP_TYPE_TAG)]);
+                setPickupType(PickType.values()[maidSubConfig.getIntOr(PICKUP_TYPE_TAG, 0)]);
             }
             if (maidSubConfig.contains(OPEN_DOOR_TAG)) {
-                setOpenDoor(maidSubConfig.getBoolean(OPEN_DOOR_TAG));
+                setOpenDoor(maidSubConfig.getBooleanOr(OPEN_DOOR_TAG, false));
             }
             if (maidSubConfig.contains(OPEN_FENCE_GATE_TAG)) {
-                setOpenFenceGate(maidSubConfig.getBoolean(OPEN_FENCE_GATE_TAG));
+                setOpenFenceGate(maidSubConfig.getBooleanOr(OPEN_FENCE_GATE_TAG, false));
             }
             if (maidSubConfig.contains(ACTIVE_CLIMBING_TAG)) {
-                setActiveClimbing(maidSubConfig.getBoolean(ACTIVE_CLIMBING_TAG));
+                setActiveClimbing(maidSubConfig.getBooleanOr(ACTIVE_CLIMBING_TAG, false));
             }
         }
     }

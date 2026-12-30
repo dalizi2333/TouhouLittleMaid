@@ -4,9 +4,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
-import net.minecraft.client.renderer.LightTexture;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import org.joml.Matrix3f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -14,10 +11,9 @@ import org.joml.Vector3f;
 import javax.annotation.Nullable;
 import java.util.Random;
 
-@OnlyIn(Dist.CLIENT)
 public class BedrockPart {
     private static final Vector3f[] NORMALS = new Vector3f[6];
-    private static final int MAX_LIGHT_TEXTURE = LightTexture.pack(15, 15);
+    private static final int MAX_LIGHT_TEXTURE = 0x00F000F0;
 
     public final ObjectList<BedrockCube> cubes = new ObjectArrayList<>();
     public final ObjectList<BedrockPart> children = new ObjectArrayList<>();
@@ -114,7 +110,7 @@ public class BedrockPart {
         poseStack.scale(xScale, yScale, zScale);
     }
 
-    private void compile(PoseStack.Pose pose, VertexConsumer consumer, int lightmap, int overlay, float red, float green, float blue, float alpha) {
+    public void compile(PoseStack.Pose pose, VertexConsumer consumer, int lightmap, int overlay, float red, float green, float blue, float alpha) {
         Matrix3f normal = pose.normal();
         NORMALS[0].set(-normal.m10, -normal.m11, -normal.m12);
         NORMALS[1].set(normal.m10, normal.m11, normal.m12);

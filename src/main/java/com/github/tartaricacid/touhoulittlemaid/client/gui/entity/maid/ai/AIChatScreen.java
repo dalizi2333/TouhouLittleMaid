@@ -11,20 +11,23 @@ import com.github.tartaricacid.touhoulittlemaid.ai.service.tts.SupportLanguage;
 import com.github.tartaricacid.touhoulittlemaid.ai.service.tts.system.TTSSystemSite;
 import com.github.tartaricacid.touhoulittlemaid.client.gui.widget.button.FlatColorButton;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
-import com.github.tartaricacid.touhoulittlemaid.network.message.ai.SaveMaidAIDataPackage;
 import com.github.tartaricacid.touhoulittlemaid.network.message.SendUserChatPackage;
 import com.github.tartaricacid.touhoulittlemaid.network.message.ai.OpenAIConfigPacket;
+import com.github.tartaricacid.touhoulittlemaid.network.message.ai.SaveMaidAIDataPackage;
+
 import com.google.common.collect.Lists;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
@@ -192,7 +195,7 @@ public class AIChatScreen extends Screen {
 
         // 验证结果，并向服务端发送确认信息
         this.ensureValidSelections();
-        PacketDistributor.sendToServer(new SaveMaidAIDataPackage(this.maid.getId(), this.manager));
+        ClientPacketDistributor.sendToServer(new SaveMaidAIDataPackage(this.maid.getId(), this.manager));
 
         // 关闭下拉框
         this.openPopup = null;
@@ -356,14 +359,14 @@ public class AIChatScreen extends Screen {
     }
 
     @Override
-    public void resize(Minecraft mc, int pWidth, int pHeight) {
+    public void resize(int pWidth, int pHeight) {
         String chatText = this.input.getValue();
-        super.resize(mc, pWidth, pHeight);
+        super.resize(pWidth, pHeight);
         this.input.setValue(chatText);
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
         if (this.input != null) {
             int x = this.input.getX();
             int y = this.input.getY();
@@ -372,12 +375,12 @@ public class AIChatScreen extends Screen {
             String value = this.input.getValue();
 
             graphics.fill(x - 8, y - 8, x + w + 8, y + h - 6, 0xBF090909);
-            this.input.render(graphics, mouseX, mouseY, partialTicks);
+            this.input.extractRenderState(graphics, mouseX, mouseY, partialTicks);
 
             if (StringUtils.isEmpty(value)) {
                 MutableComponent text = Component.translatable("ai.touhou_little_maid.chat.input.tip")
                         .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC);
-                graphics.drawCenteredString(this.font, text, x + w / 2, y + (h - 22) / 2, 0xFFFFFF);
+                graphics.centeredText(this.font, text, x + w / 2, y + (h - 22) / 2, 0xFFFFFFFF);
             }
         }
 
@@ -385,7 +388,7 @@ public class AIChatScreen extends Screen {
         this.renderTokenUsage(graphics);
 
         for (Renderable renderable : this.renderables) {
-            renderable.render(graphics, mouseX, mouseY, partialTicks);
+            renderable.extractRenderState(graphics, mouseX, mouseY, partialTicks);
         }
 
         if (this.openPopup != null) {
@@ -400,15 +403,15 @@ public class AIChatScreen extends Screen {
         }
     }
 
-    private void renderSelectionSummaries(GuiGraphics graphics) {
+    private void renderSelectionSummaries(GuiGraphicsExtractor graphics) {
         int left = this.input.getX() - 6;
         int right = this.input.getX() + this.input.getInnerWidth() + 6;
         int summaryY = this.input.getY() + 16;
         int halfWidth = (right - left) / 2;
         float scale = 0.5f;
 
-        graphics.pose().pushPose();
-        graphics.pose().scale(scale, scale, 1.0f);
+        graphics.pose().pushMatrix();
+        graphics.pose().scale(scale, scale);
 
         int scaledLeft = Math.round(left / scale);
         int scaledRight = Math.round(right / scale);
@@ -421,7 +424,7 @@ public class AIChatScreen extends Screen {
         );
         MutableComponent llmSummary = Component.translatable("ai.touhou_little_maid.chat.summary.llm", llmModelSummary);
         String trimmedLeft = this.trimToWidth(llmSummary.getString(), scaledHalfWidth);
-        graphics.drawString(this.font, trimmedLeft, scaledLeft, scaledY, 0xFFADADAD);
+        graphics.text(this.font, trimmedLeft, scaledLeft, scaledY, 0xFFADADAD);
 
         String ttsModelSummary;
         if (MaidAIChatSerializable.isNoTTSSite(this.manager.ttsSite)) {
@@ -437,12 +440,12 @@ public class AIChatScreen extends Screen {
                 ttsModelSummary, SupportLanguage.getLanguageName(this.manager.ttsLanguage));
         String trimmedRight = this.trimToWidth(ttsSummary.getString(), scaledHalfWidth);
         int rightX = scaledRight - this.font.width(trimmedRight);
-        graphics.drawString(this.font, trimmedRight, rightX, scaledY, 0xFFADADAD);
+        graphics.text(this.font, trimmedRight, rightX, scaledY, 0xFFADADAD);
 
-        graphics.pose().popPose();
+        graphics.pose().popMatrix();
     }
 
-    private void renderTokenUsage(GuiGraphics graphics) {
+    private void renderTokenUsage(GuiGraphicsExtractor graphics) {
         int left = this.input.getX() - 6;
         int right = this.input.getX() + this.input.getInnerWidth() + 6;
         int tokenY = this.input.getY() - 14;
@@ -458,12 +461,12 @@ public class AIChatScreen extends Screen {
             text = "Token: %s / %s (%.1f%%)".formatted(currentStr, maxStr, percent);
         }
 
-        graphics.pose().pushPose();
-        graphics.pose().scale(scale, scale, 1.0f);
+        graphics.pose().pushMatrix();
+        graphics.pose().scale(scale, scale);
         int scaledX = Math.round((left + right) / 2.0f / scale) - this.font.width(text) / 2;
         int scaledY = Math.round(tokenY / scale);
-        graphics.drawString(this.font, text, scaledX, scaledY, 0xFFADADAD, false);
-        graphics.pose().popPose();
+        graphics.text(this.font, text, scaledX, scaledY, 0xFFADADAD, false);
+        graphics.pose().popMatrix();
     }
 
     private static String formatTokenCount(int count) {
@@ -494,7 +497,10 @@ public class AIChatScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         if (this.openPopup != null) {
             // 执行正常下拉框按钮点击
             if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && this.tryClickPopup(mouseX, mouseY)) {
@@ -503,7 +509,7 @@ public class AIChatScreen extends Screen {
 
             // 如果悬浮于下拉框按钮上，正常触发开启与关闭
             if (this.isPopupTriggerHovered(mouseX, mouseY)) {
-                return super.mouseClicked(mouseX, mouseY, button);
+                return super.mouseClicked(event, doubleClick);
             }
 
             // 否者关闭下拉框按钮
@@ -512,11 +518,11 @@ public class AIChatScreen extends Screen {
         }
 
         // 输入框点击
-        if (this.input.mouseClicked(mouseX, mouseY, button)) {
+        if (this.input.mouseClicked(event, doubleClick)) {
             this.setFocused(this.input);
             return true;
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     private boolean isPopupTriggerHovered(double mouseX, double mouseY) {
@@ -530,12 +536,13 @@ public class AIChatScreen extends Screen {
     }
 
     @Override
-    public boolean charTyped(char pCodePoint, int pModifiers) {
+    public boolean charTyped(CharacterEvent event) {
+        int pCodePoint = event.codepoint();
         // GUI 刚打开的 5 tick 内，不允许输入，否则会把按键录入
         if (this.tickCounter < 5) {
             return false;
         }
-        return super.charTyped(pCodePoint, pModifiers);
+        return super.charTyped(event);
     }
 
     @Override
@@ -548,7 +555,10 @@ public class AIChatScreen extends Screen {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    public boolean keyPressed(KeyEvent event) {
+        int keyCode = event.key();
+        int scanCode = event.scancode();
+        int modifiers = event.modifiers();
         if (keyCode == GLFW.GLFW_KEY_ENTER) {
             this.sendDoneMessage();
             return true;
@@ -559,7 +569,7 @@ public class AIChatScreen extends Screen {
         if (keyCode == GLFW.GLFW_KEY_DOWN) {
             return this.recallHistory(1);
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 
     @Override
@@ -592,14 +602,14 @@ public class AIChatScreen extends Screen {
         LocalPlayer player = this.getMinecraft().player;
         if (StringUtils.isNotBlank(value) && player != null) {
             ChatClientInfo clientInfo = ChatClientInfo.fromMaid(this.maid);
-            PacketDistributor.sendToServer(new SendUserChatPackage(this.maid.getId(), value, clientInfo));
+            ClientPacketDistributor.sendToServer(new SendUserChatPackage(this.maid.getId(), value, clientInfo));
             String format = "<%s> %s".formatted(player.getScoreboardName(), value);
             player.sendSystemMessage(Component.literal(format).withStyle(ChatFormatting.GRAY));
         }
         this.onClose();
     }
 
-    private void renderPopup(GuiGraphics graphics, int mouseX, int mouseY) {
+    private void renderPopup(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         if (this.popupGeometry == null || this.popupGeometry.entries().isEmpty()) {
             return;
         }
@@ -652,8 +662,8 @@ public class AIChatScreen extends Screen {
         }
     }
 
-    private void drawPopupText(GuiGraphics graphics, String text, int x, int y, int maxWidth, int color) {
-        graphics.drawString(this.font, this.trimToWidth(text, maxWidth), x, y, color, false);
+    private void drawPopupText(GuiGraphicsExtractor graphics, String text, int x, int y, int maxWidth, int color) {
+        graphics.text(this.font, this.trimToWidth(text, maxWidth), x, y, color, false);
     }
 
     private boolean tryClickPopup(double mouseX, double mouseY) {

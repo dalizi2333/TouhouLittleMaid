@@ -4,14 +4,16 @@ import com.github.tartaricacid.touhoulittlemaid.api.block.IBoardGameEntityBlock;
 import com.github.tartaricacid.touhoulittlemaid.api.game.chess.Position;
 import com.github.tartaricacid.touhoulittlemaid.init.InitBlocks;
 import com.github.tartaricacid.touhoulittlemaid.util.WChessUtil;
+
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
 public class TileEntityWChess extends TileEntityJoy implements IBoardGameEntityBlock {
-    public static final BlockEntityType<TileEntityWChess> TYPE = BlockEntityType.Builder.of(TileEntityWChess::new, InitBlocks.WCHESS.get()).build(null);
+    public static final BlockEntityType<TileEntityWChess> TYPE = new BlockEntityType<>(TileEntityWChess::new, InitBlocks.WCHESS.get());
 
     private static final String CHESS_DATA = "ChessData";
     private static final String CHESS_COUNTER = "ChessCounter";
@@ -45,7 +47,7 @@ public class TileEntityWChess extends TileEntityJoy implements IBoardGameEntityB
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider provider) {
+    protected void saveAdditional(ValueOutput output) {
         CompoundTag data = getPersistentData();
         data.putString(CHESS_DATA, chessData.toFen());
         data.putInt(CHESS_COUNTER, chessCounter);
@@ -53,19 +55,19 @@ public class TileEntityWChess extends TileEntityJoy implements IBoardGameEntityB
         data.putBoolean(CHECKMATE, checkmate);
         data.putBoolean(REPEAT, repeat);
         data.putBoolean(MOVE_NUMBER_LIMIT, moveNumberLimit);
-        super.saveAdditional(tag, provider);
+        super.saveAdditional(output);
     }
 
     @Override
-    public void loadAdditional(CompoundTag nbt, HolderLookup.Provider provider) {
-        super.loadAdditional(nbt, provider);
+    public void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
         CompoundTag data = getPersistentData();
-        chessCounter = data.getInt(CHESS_COUNTER);
-        selectChessPoint = data.getInt(SELECT_CHESS_POINT);
-        chessData.fromFen(data.getString(CHESS_DATA));
-        checkmate = data.getBoolean(CHECKMATE);
-        repeat = data.getBoolean(REPEAT);
-        moveNumberLimit = data.getBoolean(MOVE_NUMBER_LIMIT);
+        chessCounter = data.getIntOr(CHESS_COUNTER, 0);
+        selectChessPoint = data.getIntOr(SELECT_CHESS_POINT, 0);
+        chessData.fromFen(data.getStringOr(CHESS_DATA, ""));
+        checkmate = data.getBooleanOr(CHECKMATE, false);
+        repeat = data.getBooleanOr(REPEAT, false);
+        moveNumberLimit = data.getBooleanOr(MOVE_NUMBER_LIMIT, false);
     }
 
     public void reset() {

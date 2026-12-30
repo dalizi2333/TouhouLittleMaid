@@ -3,11 +3,15 @@ package com.github.tartaricacid.touhoulittlemaid.entity.item;
 import com.github.tartaricacid.touhoulittlemaid.api.entity.IBroomControl;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.control.BroomControlManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.init.InitEntities;
 import com.github.tartaricacid.touhoulittlemaid.init.InitItems;
 import com.github.tartaricacid.touhoulittlemaid.network.message.OpenPlayerInventoryPackage;
+import com.github.tartaricacid.touhoulittlemaid.util.MaidOwnership;
+import com.github.tartaricacid.touhoulittlemaid.util.MaidTagIO;
+
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -18,21 +22,25 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityReference;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-import javax.annotation.Nullable;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import javax.annotation.Nullable;
 
 import static com.github.tartaricacid.touhoulittlemaid.init.InitDataComponent.OWNER_UUID_TAG_NAME;
 
@@ -41,9 +49,9 @@ public class EntityBroom extends AbstractEntityFromItem implements OwnableEntity
             .sized(1.375F, 0.5625F)
             .clientTrackingRange(10)
             .ridingOffset(0)
-            .build("broom");
+            .build(InitEntities.key("broom"));
 
-    private static final EntityDataAccessor<Optional<UUID>> OWNER_ID = SynchedEntityData.defineId(EntityBroom.class, EntityDataSerializers.OPTIONAL_UUID);
+    private static final EntityDataAccessor<Optional<EntityReference<LivingEntity>>> OWNER_ID = SynchedEntityData.defineId(EntityBroom.class, EntityDataSerializers.OPTIONAL_LIVING_ENTITY_REFERENCE);
 
     private final List<IBroomControl> broomControls;
     public boolean inPhysicalCheck = false;
@@ -66,22 +74,25 @@ public class EntityBroom extends AbstractEntityFromItem implements OwnableEntity
     }
 
     @Override
-    public void readAdditionalSaveData(CompoundTag compound) {
-        super.readAdditionalSaveData(compound);
+    public void readAdditionalSaveData(ValueInput input) {
+        CompoundTag compound = MaidTagIO.fields(input);
+        super.readAdditionalSaveData(input);
         if (compound.contains(OWNER_UUID_TAG_NAME)) {
-            setOwnerUUID(NbtUtils.loadUUID(Objects.requireNonNull(compound.get(OWNER_UUID_TAG_NAME))));
+            setOwnerUUID(compound.read(OWNER_UUID_TAG_NAME, UUIDUtil.CODEC).orElse(null));
         }
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
-        this.entityData.get(OWNER_ID).ifPresent(uuid -> compound.putUUID(OWNER_UUID_TAG_NAME, uuid));
+    public void addAdditionalSaveData(ValueOutput output) {
+        CompoundTag compound = new CompoundTag();
+        super.addAdditionalSaveData(output);
+        this.entityData.get(OWNER_ID).map(EntityReference::getUUID).ifPresent(uuid -> compound.store(OWNER_UUID_TAG_NAME, UUIDUtil.CODEC, uuid));
+        output.store(compound);
     }
 
     @Override
-    protected AABB makeBoundingBox() {
-        AABB aabb = super.makeBoundingBox();
+    protected AABB makeBoundingBox(Vec3 pos) {
+        AABB aabb = super.makeBoundingBox(pos);
         if (this.getPassengers().size() > 1) {
             // 如果有乘客，扫帚的碰撞盒就变大一点
             this.physicalBoundingBox = new AABB(aabb.minX, aabb.minY, aabb.minZ,
@@ -129,7 +140,7 @@ public class EntityBroom extends AbstractEntityFromItem implements OwnableEntity
         if (!this.getPassengers().isEmpty() && !(this.getControllingPassenger() instanceof Player)) {
             return;
         }
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             List<EntityMaid> list = level.getEntitiesOfClass(EntityMaid.class, getBoundingBox().expandTowards(0.5, 0.1, 0.5), this::canMaidRide);
             list.stream().findFirst().ifPresent(entity -> entity.startRiding(this));
         }
@@ -137,8 +148,8 @@ public class EntityBroom extends AbstractEntityFromItem implements OwnableEntity
 
     private boolean canMaidRide(EntityMaid maid) {
         if (maid.canBrainMoving() && !maid.isVehicle() && EntitySelector.pushableBy(this).test(maid)) {
-            UUID maidOwnerUUID = maid.getOwnerUUID();
-            UUID broomOwnerUUID = this.getOwnerUUID();
+            UUID maidOwnerUUID = MaidOwnership.ownerId(maid);
+            UUID broomOwnerUUID = MaidOwnership.ownerId(this);
             if (maidOwnerUUID == null || broomOwnerUUID == null) {
                 return false;
             }
@@ -193,17 +204,17 @@ public class EntityBroom extends AbstractEntityFromItem implements OwnableEntity
     }
 
     @Override
-    public InteractionResult interact(Player player, InteractionHand hand) {
+    public InteractionResult interact(Player player, InteractionHand hand, Vec3 location) {
         if (!player.isDiscrete() && !this.isPassenger() && !(this.getControllingPassenger() instanceof Player)) {
             if (this.getPassengers().size() > 1) {
-                return InteractionResult.sidedSuccess(this.level.isClientSide);
+                return InteractionResult.SUCCESS;
             }
-            if (!level.isClientSide) {
+            if (!level.isClientSide()) {
                 player.startRiding(this);
             }
-            return InteractionResult.sidedSuccess(this.level.isClientSide);
+            return InteractionResult.SUCCESS;
         }
-        return super.interact(player, hand);
+        return super.interact(player, hand, location);
     }
 
     @Nullable
@@ -243,7 +254,7 @@ public class EntityBroom extends AbstractEntityFromItem implements OwnableEntity
     }
 
     @Override
-    public boolean canBeCollidedWith() {
+    public boolean canBeCollidedWith(Entity other) {
         return this.isAlive();
     }
 
@@ -283,7 +294,7 @@ public class EntityBroom extends AbstractEntityFromItem implements OwnableEntity
     }
 
     @Override
-    public boolean causeFallDamage(float pFallDistance, float pMultiplier, DamageSource pSource) {
+    public boolean causeFallDamage(double pFallDistance, float pMultiplier, DamageSource pSource) {
         return false;
     }
 
@@ -294,12 +305,12 @@ public class EntityBroom extends AbstractEntityFromItem implements OwnableEntity
 
     @Override
     @Nullable
-    public UUID getOwnerUUID() {
+    public EntityReference<LivingEntity> getOwnerReference() {
         return this.entityData.get(OWNER_ID).orElse(null);
     }
 
     public void setOwnerUUID(@Nullable UUID uuid) {
-        this.entityData.set(OWNER_ID, Optional.ofNullable(uuid));
+        this.entityData.set(OWNER_ID, Optional.ofNullable(uuid).map(EntityReference::<LivingEntity>of));
     }
 
     public AABB getPhysicalBoundingBox() {

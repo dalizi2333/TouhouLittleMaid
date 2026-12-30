@@ -58,7 +58,7 @@ public class GunShootTargetTask extends Behavior<EntityMaid> {
             }
 
             ItemStack mainHandItem = owner.getMainHandItem();
-            GunCommonUtil.tick(owner, target, mainHandItem);
+
 
             // 如果实体手部处于激活状态
             if (--this.attackCooldown <= 0 && this.seeTime >= -60 && canSee) {
@@ -91,6 +91,6 @@ public class GunShootTargetTask extends Behavior<EntityMaid> {
         maid.setSwingingArms(false);
         maid.setAiming(false);
         // 停止
-        GunCommonUtil.onStop(maid, this);
+        GunCommonUtil.onStop(maid);
     }
 }

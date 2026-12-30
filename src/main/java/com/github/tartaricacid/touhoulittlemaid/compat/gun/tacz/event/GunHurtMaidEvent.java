@@ -2,6 +2,8 @@ package com.github.tartaricacid.touhoulittlemaid.compat.gun.tacz.event;
 
 import com.github.tartaricacid.touhoulittlemaid.api.event.MaidHurtEvent;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.util.MaidOwnership;
+
 import com.tacz.guns.api.event.common.EntityHurtByGunEvent;
 import com.tacz.guns.entity.EntityKineticBullet;
 import com.tacz.guns.init.ModDamageTypes;
@@ -22,7 +24,7 @@ public class GunHurtMaidEvent {
     public void onMaidHurt(MaidHurtEvent event) {
         DamageSource source = event.getSource();
         EntityMaid maid = event.getMaid();
-        if (maid.getOwnerUUID() == null) {
+        if (MaidOwnership.ownerId(maid) == null) {
             return;
         }
         if (isBulletDamage(source)) {

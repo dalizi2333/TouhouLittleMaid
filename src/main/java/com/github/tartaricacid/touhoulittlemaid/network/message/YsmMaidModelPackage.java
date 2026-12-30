@@ -1,12 +1,16 @@
 package com.github.tartaricacid.touhoulittlemaid.network.message;
 
+import java.util.UUID;
+
+import net.minecraft.core.UUIDUtil;
+
 import com.github.tartaricacid.touhoulittlemaid.advancements.maid.TriggerType;
+import com.github.tartaricacid.touhoulittlemaid.compat.ysm.YsmCompat;
 import com.github.tartaricacid.touhoulittlemaid.config.subconfig.MaidConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.init.InitTrigger;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -17,18 +21,17 @@ import org.jetbrains.annotations.NotNull;
 
 import static com.github.tartaricacid.touhoulittlemaid.util.ResourceLocationUtil.getResourceLocation;
 
-public record YsmMaidModelPackage(int maidId, String modeId, String texture,
-                                  Component name) implements CustomPacketPayload {
+public record YsmMaidModelPackage(int maidId, UUID identity, String modelId, int texture) implements CustomPacketPayload {
     public static final CustomPacketPayload.Type<YsmMaidModelPackage> TYPE = new CustomPacketPayload.Type<>(getResourceLocation("ysm_maid_model"));
     public static final StreamCodec<RegistryFriendlyByteBuf, YsmMaidModelPackage> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT,
             YsmMaidModelPackage::maidId,
-            ByteBufCodecs.STRING_UTF8,
-            YsmMaidModelPackage::modeId,
-            ByteBufCodecs.STRING_UTF8,
+            UUIDUtil.STREAM_CODEC,
+            YsmMaidModelPackage::identity,
+            ByteBufCodecs.stringUtf8(255),
+            YsmMaidModelPackage::modelId,
+            ByteBufCodecs.VAR_INT,
             YsmMaidModelPackage::texture,
-            ComponentSerialization.STREAM_CODEC,
-            YsmMaidModelPackage::name,
             YsmMaidModelPackage::new
     );
 
@@ -42,10 +45,15 @@ public record YsmMaidModelPackage(int maidId, String modeId, String texture,
             context.enqueueWork(() -> {
                 ServerPlayer sender = (ServerPlayer) context.player();
                 Entity entity = sender.level.getEntity(message.maidId);
-                if (entity instanceof EntityMaid maid && maid.isOwnedBy(sender)) {
+                int index = message.texture;
+                if (!YsmCompat.validFolder(message.modelId) || index < 0 || message.modelId.isEmpty() && index != 0) return;
+                if (entity instanceof EntityMaid maid && maid.isAlive() && message.identity.equals(maid.getUUID())
+                        && maid.isOwnedBy(sender)
+                        && sender.isWithinEntityInteractionRange(maid, 2)) {
                     if (sender.isCreative() || MaidConfig.MAID_CHANGE_MODEL.get()) {
-                        maid.setIsYsmModel(true);
-                        maid.setYsmModel(message.modeId, message.texture, message.name);
+                        boolean active = !message.modelId.isEmpty();
+                        maid.setIsYsmModel(active);
+                        maid.setYsmModel(message.modelId, active ? Integer.toString(index) : "", Component.literal(message.modelId));
                         InitTrigger.MAID_EVENT.get().trigger(sender, TriggerType.CHANGE_MAID_MODEL);
                     } else {
                         sender.sendSystemMessage(Component.translatable("message.touhou_little_maid.change_model.disabled"));

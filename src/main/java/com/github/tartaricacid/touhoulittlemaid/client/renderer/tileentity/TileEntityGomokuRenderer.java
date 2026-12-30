@@ -8,67 +8,63 @@ import com.github.tartaricacid.touhoulittlemaid.client.model.bedrock.SimpleBedro
 import com.github.tartaricacid.touhoulittlemaid.client.resource.BedrockModelLoader;
 import com.github.tartaricacid.touhoulittlemaid.tileentity.TileEntityGomoku;
 import com.github.tartaricacid.touhoulittlemaid.util.RenderHelper;
+
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 
-public class TileEntityGomokuRenderer implements BlockEntityRenderer<TileEntityGomoku> {
-    private static final ResourceLocation CHECKER_BOARD_TEXTURE = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/block/gomoku.png");
-    private static final ResourceLocation BLACK_PIECE_TEXTURE = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/block/gomoku_black_piece.png");
-    private static final ResourceLocation WHITE_PIECE_TEXTURE = ResourceLocation.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/block/gomoku_white_piece.png");
+public class TileEntityGomokuRenderer implements MaidBlockRenderer<TileEntityGomoku> {
+    private static final Identifier CHECKER_BOARD_TEXTURE = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/block/gomoku.png");
+    private static final Identifier BLACK_PIECE_TEXTURE = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/block/gomoku_black_piece.png");
+    private static final Identifier WHITE_PIECE_TEXTURE = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "textures/bedrock/block/gomoku_white_piece.png");
     private static final int TIPS_RENDER_DISTANCE = 16;
     private static final int PIECE_RENDER_DISTANCE = 24;
     private final SimpleBedrockModel<Entity> CHECKER_BOARD_MODEL;
     private final SimpleBedrockModel<Entity> PIECE_MODEL;
     private final Font font;
-    private final BlockEntityRenderDispatcher dispatcher;
 
     public TileEntityGomokuRenderer(BlockEntityRendererProvider.Context context) {
         CHECKER_BOARD_MODEL = BedrockModelLoader.getModel(BedrockModelLoader.GOMOKU);
         PIECE_MODEL = BedrockModelLoader.getModel(BedrockModelLoader.GOMOKU_PIECE);
-        this.font = context.getFont();
-        this.dispatcher = context.getBlockEntityRenderDispatcher();
+        this.font = Minecraft.getInstance().font;
+
     }
 
     @Override
-    public void render(TileEntityGomoku gomoku, float partialTick, PoseStack poseStack, MultiBufferSource bufferIn, int combinedLightIn, int combinedOverlayIn) {
+    public void extract(TileEntityGomoku gomoku, float partialTick, PoseStack poseStack, Scene bufferIn, int combinedLightIn, int combinedOverlayIn) {
         this.renderChessboard(gomoku, poseStack, bufferIn, combinedLightIn, combinedOverlayIn);
         this.renderPiece(gomoku, poseStack, bufferIn, combinedLightIn, combinedOverlayIn);
         this.renderLatestChessTips(gomoku, poseStack, bufferIn, combinedLightIn);
         this.renderTipsText(gomoku, poseStack, bufferIn, combinedLightIn);
     }
 
-    private void renderLatestChessTips(TileEntityGomoku gomoku, PoseStack poseStack, MultiBufferSource bufferIn, int combinedLightIn) {
+    private void renderLatestChessTips(TileEntityGomoku gomoku, PoseStack poseStack, Scene bufferIn, int combinedLightIn) {
         if (!gomoku.getLatestChessPoint().equals(Point.NULL) && inRenderDistance(gomoku, PIECE_RENDER_DISTANCE)) {
-            Camera camera = this.dispatcher.camera;
+            Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();
             Point point = gomoku.getLatestChessPoint();
             poseStack.pushPose();
             poseStack.translate(-0.42, 0.25, -0.42);
             poseStack.translate(point.x * 0.1316, 0, point.y * 0.1316);
-            poseStack.mulPose(Axis.YN.rotationDegrees(180 + camera.getYRot()));
+            poseStack.mulPose(Axis.YN.rotationDegrees(180 + camera.yRot()));
             poseStack.scale(0.015625F, -0.015625F, 0.015625F);
             float width = (float) (-this.font.width("▼") / 2) + 0.5f;
-            this.font.drawInBatch("▼", width, -1.5f, 0xFF0000, false, poseStack.last().pose(), bufferIn, Font.DisplayMode.POLYGON_OFFSET, 0, combinedLightIn);
+            bufferIn.text(poseStack, Component.literal("▼"), width, -1.5f, 0xFFFF0000, false);
             poseStack.popPose();
         }
     }
 
-    private void renderChessboard(TileEntityGomoku gomoku, PoseStack poseStack, MultiBufferSource bufferIn, int combinedLightIn, int combinedOverlayIn) {
+    private void renderChessboard(TileEntityGomoku gomoku, PoseStack poseStack, Scene bufferIn, int combinedLightIn, int combinedOverlayIn) {
         Direction facing = gomoku.getBlockState().getValue(BlockGomoku.FACING);
         poseStack.pushPose();
         poseStack.translate(0.5, 1.5, 0.5);
@@ -77,12 +73,11 @@ public class TileEntityGomokuRenderer implements BlockEntityRenderer<TileEntityG
         if (facing == Direction.SOUTH || facing == Direction.NORTH) {
             poseStack.mulPose(Axis.YN.rotationDegrees(180));
         }
-        VertexConsumer checkerBoardBuff = bufferIn.getBuffer(RenderType.entityCutoutNoCull(CHECKER_BOARD_TEXTURE));
-        CHECKER_BOARD_MODEL.renderToBuffer(poseStack, checkerBoardBuff, combinedLightIn, combinedOverlayIn);
+        bufferIn.model(CHECKER_BOARD_MODEL, poseStack, CHECKER_BOARD_TEXTURE, false);
         poseStack.popPose();
     }
 
-    private void renderPiece(TileEntityGomoku gomoku, PoseStack poseStack, MultiBufferSource bufferIn, int combinedLightIn, int combinedOverlayIn) {
+    private void renderPiece(TileEntityGomoku gomoku, PoseStack poseStack, Scene bufferIn, int combinedLightIn, int combinedOverlayIn) {
         if (inRenderDistance(gomoku, PIECE_RENDER_DISTANCE)) {
             poseStack.pushPose();
             poseStack.translate(0.5, 1.5, 0.5);
@@ -93,12 +88,10 @@ public class TileEntityGomokuRenderer implements BlockEntityRenderer<TileEntityG
                 for (int j = 0; j < chessData[0].length; j++) {
                     poseStack.translate(0, 0, 0.1316);
                     if (row[j] == Point.BLACK) {
-                        VertexConsumer blackPieceBuff = bufferIn.getBuffer(RenderType.entityCutoutNoCull(BLACK_PIECE_TEXTURE));
-                        PIECE_MODEL.renderToBuffer(poseStack, blackPieceBuff, combinedLightIn, combinedOverlayIn);
+                        bufferIn.model(PIECE_MODEL, poseStack, BLACK_PIECE_TEXTURE, false);
                     }
                     if (row[j] == Point.WHITE) {
-                        VertexConsumer whitePieceBuff = bufferIn.getBuffer(RenderType.entityCutoutNoCull(WHITE_PIECE_TEXTURE));
-                        PIECE_MODEL.renderToBuffer(poseStack, whitePieceBuff, combinedLightIn, combinedOverlayIn);
+                        bufferIn.model(PIECE_MODEL, poseStack, WHITE_PIECE_TEXTURE, false);
                     }
                 }
                 poseStack.translate(-0.1316, 0, -1.974);
@@ -107,10 +100,10 @@ public class TileEntityGomokuRenderer implements BlockEntityRenderer<TileEntityG
         }
     }
 
-    private void renderTipsText(TileEntityGomoku gomoku, PoseStack poseStack, MultiBufferSource bufferIn, int combinedLightIn) {
+    private void renderTipsText(TileEntityGomoku gomoku, PoseStack poseStack, Scene bufferIn, int combinedLightIn) {
         Statue statue = gomoku.getStatue();
         if (statue != Statue.IN_PROGRESS && inRenderDistance(gomoku, TIPS_RENDER_DISTANCE)) {
-            Camera camera = this.dispatcher.camera;
+            Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();
             MutableComponent loseTips;
             MutableComponent resetTips = Component.translatable("message.touhou_little_maid.gomoku.reset").withStyle(ChatFormatting.UNDERLINE).withStyle(ChatFormatting.AQUA);
             MutableComponent roundText = Component.translatable("message.touhou_little_maid.gomoku.round", gomoku.getChessCounter()).withStyle(ChatFormatting.WHITE);
@@ -131,24 +124,24 @@ public class TileEntityGomokuRenderer implements BlockEntityRenderer<TileEntityG
             float roundTipsWidth = (float) (-this.font.width(roundTips) / 2);
             poseStack.pushPose();
             poseStack.translate(0.5, 0.75, 0.5);
-            poseStack.mulPose(Axis.YN.rotationDegrees(180 + camera.getYRot()));
-            poseStack.mulPose(Axis.XN.rotationDegrees(camera.getXRot()));
+            poseStack.mulPose(Axis.YN.rotationDegrees(180 + camera.yRot()));
+            poseStack.mulPose(Axis.XN.rotationDegrees(camera.xRot()));
             poseStack.scale(0.03F, -0.03F, 0.03F);
-            this.font.drawInBatch(loseTips, loseTipsWidth, -10, 0xFFFFFF, true, poseStack.last().pose(), bufferIn, Font.DisplayMode.POLYGON_OFFSET, 0, combinedLightIn);
+            bufferIn.text(poseStack, loseTips, loseTipsWidth, -10, 0xFFFFFFFF, true);
             poseStack.scale(0.5F, 0.5F, 0.5F);
-            this.font.drawInBatch(roundTips, roundTipsWidth, -30, 0xFFFFFF, true, poseStack.last().pose(), bufferIn, Font.DisplayMode.POLYGON_OFFSET, 0, combinedLightIn);
-            this.font.drawInBatch(resetTips, resetTipsWidth, 0, 0xFFFFFF, true, poseStack.last().pose(), bufferIn, Font.DisplayMode.POLYGON_OFFSET, 0, combinedLightIn);
+            bufferIn.text(poseStack, roundTips, roundTipsWidth, -30, 0xFFFFFFFF, true);
+            bufferIn.text(poseStack, resetTips, resetTipsWidth, 0, 0xFFFFFFFF, true);
             poseStack.popPose();
         }
     }
 
     private boolean inRenderDistance(TileEntityGomoku gomoku, int distance) {
         BlockPos pos = gomoku.getBlockPos();
-        return this.dispatcher.camera.getPosition().distanceToSqr(pos.getX(), pos.getY(), pos.getZ()) < distance * distance;
+        return Minecraft.getInstance().gameRenderer.getMainCamera().position().distanceToSqr(pos.getX(), pos.getY(), pos.getZ()) < distance * distance;
     }
 
     @Override
-    public boolean shouldRenderOffScreen(TileEntityGomoku te) {
+    public boolean shouldRenderOffScreen() {
         return true;
     }
 

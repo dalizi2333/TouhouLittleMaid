@@ -4,7 +4,6 @@ import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.api.event.client.OpenPatchouliBookEvent;
 import com.github.tartaricacid.touhoulittlemaid.client.gui.mod.PatchouliWarningScreen;
 import com.github.tartaricacid.touhoulittlemaid.client.gui.widget.button.MaidSideTabButton;
-import com.github.tartaricacid.touhoulittlemaid.compat.cloth.ClothConfigCompat;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.SideTab;
 import com.github.tartaricacid.touhoulittlemaid.init.registry.CompatRegistry;
@@ -48,16 +47,12 @@ public class MaidSideTabs<T extends AbstractMaidContainer> {
 
         // 跳转全局配置按钮
         MaidSideTabButton globalConfig = genSideTabButton(SideTab.GLOBAL_CONFIG, (b) -> {
-            if (ModList.get().isLoaded(CompatRegistry.CLOTH_CONFIG)) {
-                ClothConfigCompat.openConfigScreen();
-            } else {
-                ModList.get().getModContainerById(TouhouLittleMaid.MOD_ID).ifPresent(modContainer -> {
-                    Screen parent = Minecraft.getInstance().screen;
-                    if (parent != null) {
-                        Minecraft.getInstance().setScreen(new ConfigurationScreen(modContainer, parent));
-                    }
-                });
-            }
+                ModList.get().getModContainerById(TouhouLittleMaid.AIC_ID).ifPresent(modContainer -> {
+                Screen parent = Minecraft.getInstance().screen;
+                if (parent != null) {
+                    Minecraft.getInstance().setScreen(new ConfigurationScreen(modContainer, parent));
+                }
+            });
         });
 
         return new MaidSideTabButton[]{taskBook, globalConfig};

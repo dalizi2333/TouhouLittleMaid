@@ -6,10 +6,8 @@ import com.github.tartaricacid.touhoulittlemaid.ai.service.SerializerRegister;
 import com.github.tartaricacid.touhoulittlemaid.ai.service.function.FunctionCallRegister;
 import com.github.tartaricacid.touhoulittlemaid.block.multiblock.MultiBlockManager;
 import com.github.tartaricacid.touhoulittlemaid.client.animation.HardcodedAnimationManger;
-import com.github.tartaricacid.touhoulittlemaid.client.animation.gecko.magic.MagicCastingAnimationManager;
 import com.github.tartaricacid.touhoulittlemaid.client.overlay.MaidTipsOverlay;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.EntityMaidRenderer;
-import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.GeckoEntityMaidRenderer;
 import com.github.tartaricacid.touhoulittlemaid.debug.target.DebugTarget;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.brain.ExtraMaidBrainManager;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.edible.MaidEdibleBlockManager;
@@ -25,9 +23,6 @@ import com.github.tartaricacid.touhoulittlemaid.inventory.chest.ChestManager;
 import com.github.tartaricacid.touhoulittlemaid.item.bauble.BaubleManager;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.util.VisibleForDebug;
-import net.minecraft.world.entity.Mob;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.Collection;
@@ -178,44 +173,16 @@ public interface ILittleMaid {
     default void registerMaidEdibleBlock(MaidEdibleBlockManager manager) {
     }
 
-    /**
-     * 添加女仆相关提示
-     * <p>
-     * 有些物品在指向女仆时，能够在屏幕上显示相关提示文本
-     */
-    @OnlyIn(Dist.CLIENT)
-    default void addMaidTips(MaidTipsOverlay maidTipsOverlay) {
-    }
+    /** 客户端专属扩展。通用接口可在无渲染类的独立服务端加载。 */
+    interface Client extends ILittleMaid {
+        default void addMaidTips(MaidTipsOverlay maidTipsOverlay) {
+        }
 
-    /**
-     * 添加默认模型风格的实体 layer 渲染
-     */
-    @OnlyIn(Dist.CLIENT)
-    default void addAdditionMaidLayer(EntityMaidRenderer renderer, EntityRendererProvider.Context context) {
-    }
+        default void addAdditionMaidLayer(EntityMaidRenderer renderer, EntityRendererProvider.Context context) {
+        }
 
-    /**
-     * 添加 Gecko 风格的实体 layer 渲染
-     */
-    @OnlyIn(Dist.CLIENT)
-    default void addAdditionGeckoMaidLayer(GeckoEntityMaidRenderer<? extends Mob> renderer, EntityRendererProvider.Context context) {
-    }
-
-    /**
-     * 添加硬编码的动画
-     */
-    @OnlyIn(Dist.CLIENT)
-    default void addHardcodeAnimation(HardcodedAnimationManger manger) {
-    }
-
-    /**
-     * 注册魔法咏唱动画提供器
-     *
-     * @param manager 注册管理器
-     */
-    @OnlyIn(Dist.CLIENT)
-    @ApiStatus.AvailableSince("1.4.7")
-    default void registerMagicCastingAnimation(MagicCastingAnimationManager manager) {
+        default void addHardcodeAnimation(HardcodedAnimationManger manager) {
+        }
     }
 
     @VisibleForDebug

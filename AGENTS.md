@@ -7,14 +7,13 @@
 - 代码、命令、报错、API 名称保持原文，不要强行翻译。
 - 提问澄清时也使用中文。
 
-Repository-specific guidance for coding agents working in `TouhouLittleMaid-1.21`.
-All items below were verified against the current repository contents.
+Repository-specific guidance for the 26.1.2 Flywheel-AIC development branch.
 
 ## 1) Project snapshot
 
 - Build system: **Gradle Wrapper** (`gradlew`, `gradlew.bat`)
-- Language toolchain: **Java 21** (`build.gradle`)
-- Mod platform: **NeoForge** (`net.neoforged.moddev` plugin)
+- Language toolchain: **Java 25** (`build.gradle`)
+- Mod platform: **NeoForge 26.1.2.126** (`net.neoforged.moddev` plugin)
 - Packaging: `assemble` depends on `shadowJar`
 - Test dependency: **JUnit 4.13.2** (`testImplementation`)
 
@@ -43,7 +42,6 @@ Use `.bat` on Windows and non-`.bat` equivalents on macOS/Linux.
 
 - `./gradlew.bat runClient`
 - `./gradlew.bat runServer`
-- `./gradlew.bat runGameTestServer`
 - `./gradlew.bat runData`
 
 ### Task discovery
@@ -56,13 +54,13 @@ Use `.bat` on Windows and non-`.bat` equivalents on macOS/Linux.
 Gradle test filtering is supported via `--tests`.
 
 - Single class:
-  - `./gradlew.bat test --tests "com.github.tartaricacid.touhoulittlemaid.ExampleTest"`
+  - `./gradlew.bat test --tests "com.github.tartaricacid.touhoulittlemaid.ActorBoundaryTest"`
 - Single method:
-  - `./gradlew.bat test --tests "com.github.tartaricacid.touhoulittlemaid.ExampleTest.shouldDoThing"`
+  - `./gradlew.bat test --tests "com.github.tartaricacid.touhoulittlemaid.ActorBoundaryTest.selectionCarriesIdentityAndLocalKeyOnly"`
 - Method wildcard:
-  - `./gradlew.bat test --tests "*ExampleTest.should*"`
+  - `./gradlew.bat test --tests "*BedrockMotionTest.*"`
 
-Current state note: `src/test/java` is not present right now.
+See `README.md` for companion compile-only JARs, client-only integration checks and the isolated dedicated server scenarios. Preserve the `touhou_little_maid` resource namespace when working on the `touhou_little_maid_aic` mod.
 
 ## 4) Lint/format reality
 

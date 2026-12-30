@@ -4,10 +4,15 @@ import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.init.InitEntities;
 import com.github.tartaricacid.touhoulittlemaid.init.InitItems;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.TestData;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -15,16 +20,30 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.neoforged.neoforge.registries.DeferredRegister;
 
 import java.util.List;
+import java.util.function.Consumer;
 
+public final class TLMGameTests {
+    private static final Identifier SPAWN = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "maid_spawn");
+    private static final DeferredRegister<Consumer<GameTestHelper>> FUNCTIONS = DeferredRegister.create(Registries.TEST_FUNCTION, TouhouLittleMaid.MOD_ID);
 
-@GameTestHolder(TouhouLittleMaid.MOD_ID)
-@PrefixGameTestTemplate(value = false)
-public class TLMGameTests {
-    @GameTest(template = "game_test")
+    public static void register(IEventBus bus) {
+        FUNCTIONS.register(SPAWN.getPath(), () -> TLMGameTests::tlmMaidSpawn);
+        FUNCTIONS.register(bus);
+        bus.addListener(TLMGameTests::registerTests);
+    }
+
+    private static void registerTests(RegisterGameTestsEvent event) {
+        var environment = event.registerEnvironment(SPAWN);
+        var template = Identifier.fromNamespaceAndPath(TouhouLittleMaid.MOD_ID, "game_test");
+        event.registerTest(SPAWN, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, SPAWN),
+                new TestData<>(environment, template, 100, 0, true)));
+    }
+
     public static void tlmMaidSpawn(GameTestHelper helper) {
         Player player = helper.makeMockPlayer(GameType.DEFAULT_MODE);
         ItemStack smartSlab = InitItems.SMART_SLAB_INIT.get().getDefaultInstance();
