@@ -9,6 +9,7 @@ import com.github.tartaricacid.touhoulittlemaid.network.message.YsmMaidModelPack
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Mob;
@@ -39,15 +40,33 @@ public final class YsmMaidClient {
 
     // 仅加载 ysm_aic 时才解析外部类型。选择结果没有玩家皮肤的会话句柄或模型数据。
     private static class Bridge {
+        // Older 3.0.1 development jars expose the same version without the collector overload.
+        private static final boolean PACK_PASS = hasPackPass();
+
+        private static boolean hasPackPass() {
+            try {
+                com.elfmcys.ysm.client.render.gpu.PlayerModels.class.getMethod("submitLocalActor",
+                        int.class, UUID.class, String.class, int.class, LivingEntityRenderState.class, Matrix4fc.class,
+                        boolean.class, Vector3fc.class, Vector3fc.class, int.class, int.class, SubmitNodeCollector.class);
+                return true;
+            } catch (NoSuchMethodException missing) {
+                return false;
+            }
+        }
+
         static void select(int id, UUID identity, String folder, int texture) {
             com.elfmcys.ysm.client.render.gpu.PlayerModels.openActorSelector(
                     Component.translatable("gui.touhou_little_maid.local_actor"), folder, texture, (model, index) ->
                             ClientPacketDistributor.sendToServer(new YsmMaidModelPackage(id, identity, model, index)));
         }
 
-        static boolean draw(Actor actor, LivingEntityRenderState state, Matrix4fc pose, int light, int overlay) {
+        static boolean draw(Actor actor, LivingEntityRenderState state, Matrix4fc pose, int light, int overlay, SubmitNodeCollector collector) {
+            if (!PACK_PASS) {
+                return com.elfmcys.ysm.client.render.gpu.PlayerModels.submitLocalActor(actor.id, actor.uuid, actor.folder,
+                        actor.texture, state, pose, actor.seated, actor.left, actor.right, light, overlay);
+            }
             return com.elfmcys.ysm.client.render.gpu.PlayerModels.submitLocalActor(actor.id, actor.uuid, actor.folder,
-                    actor.texture, state, pose, actor.seated, actor.left, actor.right, light, overlay);
+                    actor.texture, state, pose, actor.seated, actor.left, actor.right, light, overlay, collector);
         }
 
         static boolean hand(UUID id, boolean left, Matrix4f target) {
@@ -72,8 +91,8 @@ public final class YsmMaidClient {
             return Bridge.hand(uuid, leftHand, target);
         }
 
-        public boolean submit(LivingEntityRenderState state, Matrix4fc pose, int light, int overlay) {
-            return Bridge.draw(this, state, pose, light, overlay);
+        public boolean submit(LivingEntityRenderState state, Matrix4fc pose, int light, int overlay, SubmitNodeCollector collector) {
+            return Bridge.draw(this, state, pose, light, overlay, collector);
         }
     }
 }

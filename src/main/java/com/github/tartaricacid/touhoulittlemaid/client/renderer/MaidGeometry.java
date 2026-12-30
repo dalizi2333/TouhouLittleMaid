@@ -7,6 +7,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import dev.engine_room.flywheel.backend.actor.ActorMesh;
 import dev.engine_room.flywheel.backend.actor.ActorPose;
 import dev.engine_room.flywheel.backend.actor.ActorRenderer;
+import dev.engine_room.flywheel.backend.actor.SessionParts;
 import dev.engine_room.flywheel.lib.util.ShadersModHelper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -34,11 +35,14 @@ public final class MaidGeometry {
     private final Map<BedrockPose.Skeleton, Geometry> meshes = new IdentityHashMap<>();
     private final ActorPose palette = new ActorPose();
     private ActorRenderer renderer;
+    private SessionParts skins;
+    private long skinDraws, skinHost, incompatible;
     private Level level;
     private boolean world;
     private long frame, uploads, releases, draws, host, vertices, snapshots, gpuSubmissions;
 
     public static void register(IEventBus modBus) {
+        INSTANCE.skins = new SessionParts(TouhouLittleMaid.SKIN);
         modBus.addListener(AddClientReloadListenersEvent.class, e -> e.addListener(
                 Identifier.fromNamespaceAndPath(TouhouLittleMaid.AIC_ID, "actor_meshes"),
                 (PreparableReloadListener) (state, worker, barrier, game) ->
@@ -70,6 +74,7 @@ public final class MaidGeometry {
 
     private void release() {
         world = false;
+        skins.releaseMeshes();
         meshes.values().forEach(Geometry::close);
         meshes.clear();
         templates.clear();
@@ -78,15 +83,57 @@ public final class MaidGeometry {
     }
 
     public static BedrockPose extract(AbstractBedrockModel model, Runnable animation) {
+        return extract(model, null, animation);
+    }
+
+    public static BedrockPose extract(AbstractBedrockModel model, Identifier target, Runnable animation) {
         var tree = INSTANCE.templates.computeIfAbsent(model, BedrockPose.Skeleton::new);
         tree.reset();
         try {
             animation.run();
             INSTANCE.snapshots++;
-            return tree.capture();
+            var skin = target == null ? null : INSTANCE.skins.get(target);
+            if (skin == null) return tree.capture();
+            var pose = tree.capture(model, target, INSTANCE.skins.iconIdentity(target), skin);
+            if (pose.skin == null) INSTANCE.incompatible++;
+            return pose;
         } finally {
             tree.reset();
         }
+    }
+
+    public static Identifier skinTarget(java.util.UUID entity) {
+        return INSTANCE.skins.entityTarget(entity);
+    }
+
+    public static SessionParts.Model skin(BedrockPose pose) {
+        if (pose == null || pose.skin == null || pose.skin.token != INSTANCE.skins.iconIdentity(pose.skin.target)) return null;
+        return INSTANCE.skins.get(pose.skin.target);
+    }
+
+    public static void submitSkin(BedrockPose pose, SessionParts.Model model, PoseStack stack, SubmitNodeCollector collector,
+                                  RenderType type, int light, int overlay, float alpha, int outline) {
+        collector.submitCustomGeometry(stack, type, (root, consumer) -> {
+            if (model != skin(pose)) return;
+            var pipeline = type.pipeline();
+            if (outline == 0 && alpha == 1 && INSTANCE.world && pipeline.getStencilTest().isEmpty()) {
+                if (INSTANCE.renderer == null) INSTANCE.renderer = new ActorRenderer();
+                if (INSTANCE.renderer.supports(pipeline)) {
+                    pose.skin.draw(model, INSTANCE.palette, root, null, light, overlay, alpha);
+                    var image = Minecraft.getInstance().getTextureManager().getTexture(model.texture());
+                    INSTANCE.skinDraws += INSTANCE.renderer.draw(model.mesh(), INSTANCE.palette, INSTANCE.frame, pipeline, image);
+                    return;
+                }
+            }
+            pose.skin.draw(model, INSTANCE.palette, root, consumer, light, overlay, alpha);
+            INSTANCE.skinHost++;
+        });
+    }
+
+    public record SkinStats(SessionParts.Stats residency, long gpu, long host, long incompatible) {}
+
+    public static SkinStats skinStats() {
+        return new SkinStats(INSTANCE.skins.stats(), INSTANCE.skinDraws, INSTANCE.skinHost, INSTANCE.incompatible);
     }
 
     public static void submit(BedrockPose pose, PoseStack stack, SubmitNodeCollector collector, RenderType type,

@@ -1,5 +1,8 @@
 package com.github.tartaricacid.touhoulittlemaid;
 
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import dev.engine_room.flywheel.api.skin.EntitySkinHost;
+
 import com.github.tartaricacid.touhoulittlemaid.api.ILittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.config.GeneralConfig;
 import com.github.tartaricacid.touhoulittlemaid.config.ServerConfig;
@@ -25,11 +28,14 @@ import java.util.List;
 public final class TouhouLittleMaid {
     public static final String MOD_ID = "touhou_little_maid";
     public static final String AIC_ID = "touhou_little_maid_aic";
+    public static final net.minecraft.resources.Identifier SKIN =
+            net.minecraft.resources.Identifier.fromNamespaceAndPath(MOD_ID, "body");
     public static final Logger LOGGER = LogManager.getLogger(MOD_ID);
     public static List<ILittleMaid> EXTENSIONS = Lists.newArrayList();
     public static boolean DEBUG = !FMLEnvironment.isProduction();
 
     public TouhouLittleMaid(IEventBus modEventBus, ModContainer modContainer) {
+        new EntitySkinHost(SKIN, e -> e instanceof EntityMaid, (maid, viewer) -> maid.isAlive()).register();
         initRegister(modEventBus);
         registerConfiguration(modContainer);
         CommonDefaultPack.initCommonDefaultPack();

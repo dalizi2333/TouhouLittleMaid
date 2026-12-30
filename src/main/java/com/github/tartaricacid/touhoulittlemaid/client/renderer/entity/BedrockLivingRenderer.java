@@ -8,6 +8,7 @@ import com.github.tartaricacid.touhoulittlemaid.client.renderer.MaidGeometry;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.MaidPreview;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.chatbubble.EntityGraphics;
 import com.github.tartaricacid.touhoulittlemaid.compat.ysm.YsmMaidClient;
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.EntityModel;
@@ -36,6 +37,7 @@ public abstract class BedrockLivingRenderer<T extends LivingEntity>
     public static class State extends LivingEntityRenderState {
         public BedrockPose body;
         public Identifier texture;
+        Identifier skinTarget;
         public float modelScale = 1;
         final Matrix4f local = new Matrix4f();
         final Matrix4f extraRotation = new Matrix4f();
@@ -73,6 +75,8 @@ public abstract class BedrockLivingRenderer<T extends LivingEntity>
         state.local.identity();
         state.extraRotation.identity();
         state.body = null;
+        state.skinTarget = entity instanceof EntityMaid
+                ? MaidGeometry.skinTarget(entity.getUUID()) : null;
         state.actor = null;
         state.texture = null;
         state.modelScale = 1;
@@ -84,7 +88,7 @@ public abstract class BedrockLivingRenderer<T extends LivingEntity>
     protected void extractModel(T entity, State state, BedrockModel<T> model, List<Object> animations,
                                 boolean geo, Runnable afterAnimation) {
         if (model == null || state.texture == null) return;
-        state.body = MaidGeometry.extract(model, () -> {
+        state.body = MaidGeometry.extract(model, state.skinTarget, () -> {
             model.riding = entity.isPassenger();
             model.young = entity.isBaby();
             model.attackTime = entity.getAttackAnim(state.partialTick);
@@ -129,7 +133,8 @@ public abstract class BedrockLivingRenderer<T extends LivingEntity>
     }
 
     protected void submitBody(PoseStack stack, SubmitNodeCollector collector, int light, State state) {
-        if (state.actor != null && state.actor.submit(state, stack.last().pose(), light, getOverlayCoords(state, 0))) {
+        var skin = MaidGeometry.skin(state.body);
+        if (skin == null && state.actor != null && state.actor.submit(state, stack.last().pose(), light, getOverlayCoords(state, 0), collector)) {
             state.equipment.submit(stack, collector, light, state.outlineColor, state.actor);
             return;
         }
@@ -138,9 +143,15 @@ public abstract class BedrockLivingRenderer<T extends LivingEntity>
         stack.mulPose(state.local);
         if (!state.isInvisible || !state.isInvisibleToPlayer || state.appearsGlowing()) {
             boolean faded = state.isInvisible && !state.isInvisibleToPlayer;
-            RenderType type = faded ? RenderTypes.entityTranslucent(state.texture) : RenderTypes.entityCutout(state.texture);
-            MaidGeometry.submit(state.body, stack, collector, type, state.texture, light,
-                    getOverlayCoords(state, 0), faded ? 0.15f : 1, state.outlineColor);
+            var texture = skin == null ? state.texture : skin.texture();
+            RenderType type = faded ? RenderTypes.entityTranslucent(texture) : RenderTypes.entityCutout(texture);
+            int overlay = getOverlayCoords(state, 0);
+            float alpha = faded ? 0.15f : 1;
+            if (skin != null) {
+                MaidGeometry.submitSkin(state.body, skin, stack, collector, type, light, overlay, alpha, state.outlineColor);
+            } else {
+                MaidGeometry.submit(state.body, stack, collector, type, texture, light, overlay, alpha, state.outlineColor);
+            }
         }
         state.equipment.submit(stack, collector, light, state.outlineColor, null);
         stack.popPose();

@@ -4,17 +4,19 @@
 
 ## 安装
 
-- 使用 Java 25、Minecraft 26.1.2 和 NeoForge 26.1.2.126。客户端与独立服均需单独安装含 `flywheel_aic [1.0.7.3,1.1)` 的 [Flywheel-AIC](https://github.com/dalizi2333/Flywheel-AIC/tree/26.1.2/gpu-item-vertices) 和本模组。整个实例只放一份后端。官方 Flywheel 单独安装不能提供所需接口。
+- 使用 Java 25、Minecraft 26.1.2 和 NeoForge 26.1.2.126。客户端与独立服均需单独安装含 `flywheel_aic [1.0.7.5,1.1)` 的 [Flywheel-AIC](https://github.com/dalizi2333/Flywheel-AIC/tree/26.1.2/gpu-item-vertices) 和本模组。整个实例只放一份后端。官方 Flywheel 单独安装不能提供所需接口。
 - 模组 ID 只有 `touhou_little_maid_aic`，与原 `touhou_little_maid` 互斥。物品、实体、模型、材质、翻译和数据包继续用 `touhou_little_maid` 命名空间。原有的直接绘制层、动画扩展与部分可选集成没有二进制兼容保证。
-- 可选配套为 [YSM-AIC](https://github.com/dalizi2333/YesSteveModel/tree/codex/26.1.2-gpu-vertices/neoforge) 3.0.1-gpu-dev、[TaCZ-AIC](https://github.com/dalizi2333/TaCZ_Renovated/tree/codex/26.1.2-flywheel) 1.2.0 和 [SlashBlade-AIC](https://github.com/dalizi2333/SlashBlade_Resharped/tree/codex/26.1.2-flywheel) 2.2.3。使用这些模组时也要满足各自双端依赖。与本次 TaCZ-AIC 同装时后端至少需要 `1.0.7.4`。服务端无需安装光影或客户端图形库。
+- 可选配套为 [YSM-AIC](https://github.com/dalizi2333/YesSteveModel/tree/codex/26.1.2-gpu-vertices/neoforge) 3.0.1-gpu-dev、[TaCZ-AIC](https://github.com/dalizi2333/TaCZ_Renovated/tree/codex/26.1.2-flywheel) 1.2.0 和 [SlashBlade-AIC](https://github.com/dalizi2333/SlashBlade_Resharped/tree/codex/26.1.2-flywheel) 2.2.3。使用这些模组时也要满足各自双端依赖。服务端无需安装光影或客户端图形库。
 
 ## 模型与联动
+
+服主可用 [Flywheel-AIC 的会话外观](https://github.com/dalizi2333/Flywheel-AIC/blob/26.1.2/gpu-item-vertices/docs/protected-actors.md) 为 `touhou_little_maid:body` 按观察者和女仆实体 UUID 指定自制 FWS1/FWS2 模型。授权模型需要匹配当前基岩骨架的分组名。匹配时优先展示会话外观，继续使用女仆动作和装备挂点。撤权或不匹配时恢复已选的本地 YSM 角色或普通女仆。未授权客户端不接收该外观数据。
 
 在自己的女仆背包界面点击 YSM 按钮，选择本地明文模型和纹理并确认。目录来自 YSM-AIC 的本地衣橱。选择原版可恢复女仆本来的模型。
 
 **模型目录名和纹理序号会同步给服务器、写入女仆存档并发给跟踪者。** 不要用含隐私信息的目录名。每个观察者按自己的本地目录解析。没有同名模型、模型仍在加载或无法使用时显示女仆原外观。目录名一致不保证内容一致。这里不会发送 YSM 文件、查询付费授权或借用玩家的会话模型。服务器会复核 UUID、存活状态、距离、所有权和换装权限。玩家自己的衣橱偏好保持独立。
 
-普通角色与家具走本分支的基岩模型动画和 Flywheel-AIC 静态网格。根据资源包的 `is_gecko` 标记读取相应动画文件，使用下游表达式、动作和弹簧实现。原有 GeckoLib 源码不参与构建。本分支没有修改或分发新版 GeckoLib。角色姿态、动作驱动和物品逻辑在宿主执行。世界绘制复用按需上传的网格，GUI、发光轮廓、光影包以及不适用的材质保留宿主路径。YSM 身体只在提交成功时接管，刚性握点不可用时保留宿主挂点。
+普通角色与家具走本分支的基岩模型动画和 Flywheel-AIC 静态网格。根据资源包的 `is_gecko` 标记读取相应动画文件，使用下游表达式、动作和弹簧实现。原有 GeckoLib 源码不参与构建。本分支没有修改或分发新版 GeckoLib。角色姿态、动作驱动和物品逻辑在宿主执行。世界绘制复用按需上传的网格，GUI、发光轮廓、光影包以及不适用的材质保留宿主路径。YSM 身体只在提交成功时接管，刚性握点不可用时保留宿主挂点。新版 YSM-AIC 在光影开启时将女仆身体送入实体和阴影阶段，参与场景光照、投影和景深。旧版 YSM-AIC 缺少提交接口时继续使用原调用。
 
 ## 构建与复测
 

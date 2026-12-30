@@ -7,11 +7,14 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.engine_room.flywheel.backend.actor.ActorMesh;
 import dev.engine_room.flywheel.backend.actor.ActorPose;
+import dev.engine_room.flywheel.backend.actor.SessionParts;
+import net.minecraft.resources.Identifier;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
 
 /** 静态方块由多个实体共享。提交回调只能读取已提取的矩阵，不能再次运行脚本。 */
@@ -58,7 +61,7 @@ public final class BedrockPose {
             children.forEach(Node::reset);
         }
 
-        void capture(PoseStack stack, BedrockPose pose, boolean bright) {
+        void capture(PoseStack stack, BedrockPose pose, boolean bright, IdentityHashMap<BedrockPart, Integer> mapping) {
             BedrockPart part = rest.part;
             if (!part.visible) return;
             int collapsed = (Math.abs(part.xScale) < 1E-5 ? 1 : 0)
@@ -67,19 +70,26 @@ public final class BedrockPose {
             stack.pushPose();
             part.translateAndRotateAndScale(stack);
             boolean lit = bright || part.illuminated;
-            if (slot >= 0 && stack.last().pose().isFinite()) {
+            Integer attached = mapping == null ? null : mapping.get(part);
+            if ((slot >= 0 || attached != null) && stack.last().pose().isFinite()) {
                 PoseStack.Pose transform = stack.last().copy();
                 if (!transform.normal().isFinite()) {
                     // 部分模型把平面的一维缩放置零，逆转置矩阵在这时不可用。
                     transform.normal().set(transform.pose()).cofactor();
                 }
-                pose.transforms[slot] = transform;
-                pose.bright[slot] = lit;
-                pose.visible++;
-                if (lit) pose.illuminated++;
+                if (slot >= 0) {
+                    pose.transforms[slot] = transform;
+                    pose.bright[slot] = lit;
+                    pose.visible++;
+                    if (lit) pose.illuminated++;
+                }
+                if (attached != null) {
+                    pose.skin.transforms[attached] = transform;
+                    pose.skin.bright[attached] = lit;
+                }
             }
             for (Node child : children) {
-                child.capture(stack, pose, lit);
+                child.capture(stack, pose, lit, mapping);
             }
             stack.popPose();
         }
@@ -98,10 +108,26 @@ public final class BedrockPose {
         }
 
         BedrockPose capture() {
+            return capture(null, null, null, null);
+        }
+
+        BedrockPose capture(AbstractBedrockModel host, Identifier target, Object token, SessionParts.Model model) {
             PoseStack stack = new PoseStack();
             var pose = new BedrockPose(this);
+            IdentityHashMap<BedrockPart, Integer> mapping = null;
+            if (model != null) {
+                mapping = new IdentityHashMap<>();
+                for (int i = 0; i < model.size(); ++i) {
+                    var bone = host.getModelMap().get(model.name(i));
+                    if (bone == null || mapping.put(bone, i) != null) {
+                        mapping = null;
+                        break;
+                    }
+                }
+                if (mapping != null) pose.skin = new SkinPose(target, token, model.size());
+            }
             for (Node node : roots) {
-                node.capture(stack, pose, false);
+                node.capture(stack, pose, false, mapping);
             }
             return pose;
         }
@@ -175,6 +201,41 @@ public final class BedrockPose {
         }
     }
 
+    // 只捕获姿态与本次安装的标记。模型字节和 GPU 网格归会话管理，不能留在实体渲染状态里。
+    static final class SkinPose {
+        final Identifier target;
+        final Object token;
+        final PoseStack.Pose[] transforms;
+        final boolean[] bright;
+
+        SkinPose(Identifier target, Object token, int count) {
+            this.target = target;
+            this.token = token;
+            transforms = new PoseStack.Pose[count];
+            bright = new boolean[count];
+        }
+
+        void draw(SessionParts.Model model, ActorPose palette, PoseStack.Pose root, VertexConsumer host,
+                  int light, int overlay, float alpha) {
+            if (host == null) palette.reset(transforms.length, 1, 1, 1, alpha, light, overlay);
+            var world = root.copy();
+            for (int i = 0; i < transforms.length; ++i) {
+                var local = transforms[i];
+                if (local == null) continue;
+                root.pose().mul(local.pose(), world.pose());
+                root.normal().mul(local.normal(), world.normal());
+                int packed = bright[i] ? 0xF000F0 : light;
+                if (host != null) {
+                    model.drawHost(i, world, host, (Math.round(alpha * 255) << 24) | 0xFFFFFF, packed, overlay);
+                } else {
+                    palette.set(i, world.pose(), world.normal(), packed);
+                    palette.show(i);
+                }
+            }
+        }
+    }
+
+    SkinPose skin;
     final Skeleton skeleton;
     private final PoseStack.Pose[] transforms;
     private final boolean[] bright;

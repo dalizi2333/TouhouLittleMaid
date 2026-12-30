@@ -128,6 +128,16 @@ final class ClientScene {
             if (!has("fight.cleanup") || !maids.isEmpty() || stats.uploads() != stats.releases()
                     || blade.uploads() != blade.releases() || cubes.uploads() != cubes.releases()) return false;
             check(swing && chosen && grips > 0, "Missing melee swing, YSM selection or grip " + swing + "/" + chosen + "/" + grips);
+            // The player has no YSM body in this scene. A successful grip alone would also
+            // pass if the maid had silently fallen back to a post-composite draw.
+            var packs = PlayerModels.packStats();
+            if (System.getProperty("actor.expectedBackend") != null) {
+                check(packs.world() > 0 && packs.shadows() > 0 && packs.solved() > 0 && packs.fallback() == 0,
+                        "Missing maid in Iris entity or shadow pass " + packs);
+            } else {
+                check(packs.world() == 0 && packs.shadows() == 0, "Iris active without pack " + packs);
+            }
+            LOG.info("MAID_YSM_PACK {}", packs);
             LOG.info("MAID_WEAPONS polyThird={} polyVertices={} blade={}", guns, gunVertices, blade);
             LOG.info("MAID_CUBES {}", cubes);
             check(guns == 0 && gunVertices == 0, "Gun unexpectedly submitted a second mesh");
